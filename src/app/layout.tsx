@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     "drop-in checkout",
     "payment orchestration",
   ],
-  authors: [{ name: "NexFlowX Hub", url: "https://xpayments.digital" }],
+  authors: [{ name: "XPAY" }],
   creator: "NexFlowX Hub",
   publisher: "NexFlowX Hub",
   icons: {
@@ -83,7 +83,7 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
-  metadataBase: new URL("https://checkout.xpayments.digital"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
 };
 
 export default function RootLayout({

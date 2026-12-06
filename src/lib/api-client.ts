@@ -9,7 +9,7 @@ import type {
   NormalisedInitiateResult,
 } from "@/types/checkout";
 
-const API_URL = process.env.NEXT_PUBLIC_MASTER_API || "https://api.xpayments.digital";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
 const v1 = (endpoint: string) => `${API_URL}/api/v1${endpoint}`;
 
 function optionalString(value: unknown): string | undefined {

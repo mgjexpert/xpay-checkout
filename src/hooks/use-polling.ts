@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useCallback, useState } from "react";
 
-const API_URL = process.env.NEXT_PUBLIC_MASTER_API || "https://api.xpayments.digital";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
 
 interface UsePollingOptions {
   sessionId: string;

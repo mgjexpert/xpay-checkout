@@ -235,7 +235,7 @@ export default function DashboardPage() {
         <div className="max-w-5xl mx-auto px-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground/60">
           <span>Powered by</span>
           <span className="font-semibold text-muted-foreground">XPayments</span>
-          <span>· checkout.xpayments.digital</span>
+          <span>· XPAY Checkout</span>
         </div>
       </footer>
     </div>
