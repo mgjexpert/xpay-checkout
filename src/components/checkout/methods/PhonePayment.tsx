@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Phone, Loader2, CheckCircle2 } from "lucide-react";
+import { BizumLogo, MbWayLogo } from "@/components/checkout/PaymentMethodLogos";
 import { useI18n } from "@/lib/i18n";
 
 interface PhonePaymentProps {
@@ -120,26 +121,25 @@ export function PhonePayment({
   // Phone input form
   return (
     <motion.div
-      className="rounded-2xl border border-border/30 bg-card/80 backdrop-blur-sm overflow-hidden"
+      className="rounded-2xl border border-border/70 bg-white dark:bg-zinc-900/90 shadow-[0_12px_36px_-24px_rgba(15,23,42,0.22)] overflow-hidden"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
     >
       <div className="p-5 sm:p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <div
-            className="flex items-center justify-center h-9 w-9 rounded-xl"
-            style={{ backgroundColor: `${brandColor}0D` }}
-          >
-            <Phone className="h-4 w-4" style={{ color: brandColor }} />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-foreground">
-              {t("phone.title")}
-            </p>
-            <p className="text-[11px] text-muted-foreground/60 mt-0.5">
-              {isBizum ? "Bizum" : "MB WAY"}
-            </p>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 items-center justify-center rounded-xl border border-border/60 bg-white dark:bg-zinc-950 px-2.5 shadow-xs">
+              {isBizum ? <BizumLogo className="h-5" /> : <MbWayLogo className="h-5" />}
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {t("phone.title")}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {isBizum ? "Bizum" : "MB WAY"}
+              </p>
+            </div>
           </div>
         </div>
 

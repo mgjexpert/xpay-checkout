@@ -57,7 +57,8 @@ export async function GET(
 ) {
   const { urlCode } = await params;
 
-  const apiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
+  const rawApiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
+  const apiUrl = rawApiUrl.trim().replace(/\/+$/, "").replace(/\/api\/v1$/i, "").replace(/\/+$/, "");
 
   // If a real API URL is configured, proxy to it
   if (apiUrl) {

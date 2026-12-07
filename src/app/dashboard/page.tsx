@@ -24,6 +24,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthStore } from "@/stores/auth";
+import { XPayLogo } from "@/components/brand/XPayLogo";
 import { useState } from "react";
 
 export default function DashboardPage() {
@@ -72,12 +73,7 @@ export default function DashboardPage() {
       <header className="sticky top-0 z-50 backdrop-blur-xl bg-background/80 border-b border-border/40">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="h-7 w-7 rounded-md bg-foreground flex items-center justify-center">
-              <span className="text-background font-bold text-[10px]">XP</span>
-            </div>
-            <span className="font-semibold text-sm text-foreground">
-              XPayments
-            </span>
+            <XPayLogo variant="compact" size="xs" />
             <span className="text-[10px] text-muted-foreground hidden sm:inline">
               Merchant Portal
             </span>
@@ -234,8 +230,8 @@ export default function DashboardPage() {
       <footer className="mt-auto border-t border-border/40 py-4">
         <div className="max-w-5xl mx-auto px-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground/60">
           <span>Powered by</span>
-          <span className="font-semibold text-muted-foreground">XPayments</span>
-          <span>· XPAY Checkout</span>
+          <span className="font-semibold text-muted-foreground">XPay Expert</span>
+          <span>· Global Checkout</span>
         </div>
       </footer>
     </div>

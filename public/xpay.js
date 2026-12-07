@@ -1,7 +1,7 @@
 (function () {
-  if (window.XPayments) return;
+  if (window.XPay) return;
 
-  var CHECKOUT_ORIGIN = "https://checkout.xpayments.digital";
+  var CHECKOUT_ORIGIN = "https://checkout.xpay.expert";
   var active = null;
 
   function close(reason) {
@@ -23,14 +23,14 @@
 
   function open(options) {
     options = options || {};
-    if (!options.sessionId) throw new Error("XPayments.open requires sessionId");
+    if (!options.sessionId) throw new Error("XPay.open requires sessionId");
     if (active) close("REPLACED");
 
     var previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
 
     var overlay = document.createElement("div");
-    overlay.setAttribute("data-xpayments-overlay", "1");
+    overlay.setAttribute("data-xpay-overlay", "1");
     overlay.style.cssText = [
       "position:fixed",
       "inset:0",
@@ -60,7 +60,7 @@
     params.set("parent_origin", window.location.origin);
     if (options.theme === "dark" || options.theme === "light") params.set("theme", options.theme);
     iframe.src = CHECKOUT_ORIGIN + "/embed/" + encodeURIComponent(options.sessionId) + "?" + params.toString();
-    iframe.title = options.title || "XPayments Checkout";
+    iframe.title = options.title || "XPay Expert Checkout";
     iframe.allow = "payment *";
     iframe.referrerPolicy = "strict-origin-when-cross-origin";
     iframe.style.cssText = "width:100%;height:100%;border:0;background:transparent;display:block";
@@ -98,7 +98,7 @@
     function onMessage(event) {
       if (event.origin !== CHECKOUT_ORIGIN) return;
       var data = event.data || {};
-      if (data.type !== "XPAYMENTS_STATUS") return;
+      if (data.type !== "XPAY_STATUS" && data.type !== "XPAYMENTS_STATUS") return;
       if (["SUCCESS", "CLOSED", "CANCELLED"].indexOf(data.status) === -1) return;
       close(data.status);
     }
@@ -118,9 +118,12 @@
     };
   }
 
-  window.XPayments = {
+  var sdk = {
     open: open,
     close: function () { close("CLOSED"); },
-    version: "1.0.0"
+    version: "2.0.0"
   };
+
+  window.XPay = sdk;
+  window.XPayments = sdk;
 })();

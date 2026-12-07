@@ -1,9 +1,9 @@
-// ── XPayments Master Backend API Client ──
+// ── XPay Expert Backend API Client ──
 
 import type { LoginRequest, LoginResponse } from "@/types/auth";
+import { buildApiV1Url } from "@/lib/api-client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
-const v1 = (endpoint: string) => `${API_URL}/api/v1${endpoint}`;
+const v1 = (endpoint: string) => buildApiV1Url(endpoint);
 
 // ── Auth ──
 

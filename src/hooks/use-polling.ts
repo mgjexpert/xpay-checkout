@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useCallback, useState } from "react";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
+import { buildApiV1Url } from "@/lib/api-client";
 
 interface UsePollingOptions {
   sessionId: string;
@@ -79,7 +78,7 @@ export function usePolling({
 
       try {
         const res = await fetch(
-          `${API_URL}/api/v1/checkout/session/${sessionId}`,
+          buildApiV1Url(`/checkout/session/${sessionId}`),
           { cache: "no-store" }
         );
 

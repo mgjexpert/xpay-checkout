@@ -1,4 +1,4 @@
-// ── API Client for XPayments V3 Backend ──
+// ── API Client for XPay Expert V3 Backend ──
 // Payment Orchestration architecture.
 
 import type {
@@ -9,8 +9,18 @@ import type {
   NormalisedInitiateResult,
 } from "@/types/checkout";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
-const v1 = (endpoint: string) => `${API_URL}/api/v1${endpoint}`;
+export function normalizeApiBaseUrl(raw?: string): string {
+  const base = (raw || "http://localhost:8084").trim();
+  return base.replace(/\/+$/, "").replace(/\/api\/v1$/i, "").replace(/\/+$/, "");
+}
+
+export function buildApiV1Url(endpoint: string, rawBase?: string): string {
+  const base = normalizeApiBaseUrl(rawBase ?? process.env.NEXT_PUBLIC_API_URL);
+  const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  return `${base}/api/v1${path}`;
+}
+
+const v1 = (endpoint: string) => buildApiV1Url(endpoint);
 
 function optionalString(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;

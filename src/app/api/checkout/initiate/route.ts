@@ -32,7 +32,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const apiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
+    const rawApiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
+    const apiUrl = rawApiUrl.trim().replace(/\/+$/, "").replace(/\/api\/v1$/i, "").replace(/\/+$/, "");
 
     // If a real API URL is configured, proxy to it
     if (apiUrl) {
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
     // PIX mock
     const pixCode =
       "00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-abcd-ef1234567890" +
-      "5204000053039865802BR5925XPAYMENTS DIGITAL TECNOLOGIA LTDA6009SAO PAULO" +
+      "5204000053039865802BR5925XPAY EXPERT TECNOLOGIA LTDA6009SAO PAULO" +
       "62070503***63041D3D";
 
     return NextResponse.json({

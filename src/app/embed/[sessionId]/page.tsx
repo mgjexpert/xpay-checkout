@@ -3,11 +3,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { RotateCcw } from "lucide-react";
+import { Lock, RotateCcw } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { XPayLogo } from "@/components/brand/XPayLogo";
 import { PaymentWall } from "@/components/checkout/PaymentWall";
 import { CardPayment } from "@/components/checkout/methods/CardPayment";
 import { PhonePayment } from "@/components/checkout/methods/PhonePayment";
@@ -16,29 +17,48 @@ import { StatusScreen } from "@/components/checkout/StatusScreen";
 import { I18nProvider, useI18n } from "@/lib/i18n";
 import { getSession, initiatePayment } from "@/lib/api-client";
 import { usePolling } from "@/hooks/use-polling";
-import type { ApiPaymentMethod, CheckoutData, CheckoutSession, CheckoutStep, NormalisedInitiateResult } from "@/types/checkout";
-import { formatCurrency, isInstantMethodCode, isMultibancoCheckoutData, isPhoneMethodCode, isStripeCheckoutData } from "@/types/checkout";
+import type {
+  ApiPaymentMethod,
+  CheckoutData,
+  CheckoutSession,
+  CheckoutStep,
+  NormalisedInitiateResult,
+} from "@/types/checkout";
+import {
+  formatCurrency,
+  isInstantMethodCode,
+  isMultibancoCheckoutData,
+  isPhoneMethodCode,
+  isPixCheckoutData,
+  isStripeCheckoutData,
+} from "@/types/checkout";
 
 function safeTargetOrigin(value: string | null): string {
   if (!value) return "*";
-  try { return new URL(value).origin; } catch { return "*"; }
+  try {
+    return new URL(value).origin;
+  } catch {
+    return "*";
+  }
 }
 
 function postParent(status: "SUCCESS" | "CLOSED" | "CANCELLED", targetOrigin: string) {
   if (typeof window !== "undefined" && window.parent !== window) {
+    window.parent.postMessage({ type: "XPAY_STATUS", status }, targetOrigin);
     window.parent.postMessage({ type: "XPAYMENTS_STATUS", status }, targetOrigin);
   }
 }
 
 function EmbeddedSkeleton() {
   return (
-    <div className="min-h-[100dvh] bg-background px-4 py-5">
+    <div className="min-h-[100dvh] bg-slate-50/80 dark:bg-zinc-950 px-4 py-5">
       <div className="max-w-xl mx-auto space-y-4">
-        <div className="rounded-2xl border border-border/20 bg-card/60 p-5 space-y-4">
+        <div className="rounded-2xl border border-border/60 bg-white dark:bg-zinc-900 p-5 space-y-4">
           <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-14 w-full rounded-xl" />
-          <Skeleton className="h-14 w-full rounded-xl" />
-          <Skeleton className="h-14 w-full rounded-xl" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+          </div>
         </div>
       </div>
     </div>
@@ -50,7 +70,10 @@ function EmbeddedPaymentInner() {
   const { setTheme } = useTheme();
   const params = useParams<{ sessionId: string }>();
   const searchParams = useSearchParams();
-  const parentOrigin = useMemo(() => safeTargetOrigin(searchParams.get("parent_origin")), [searchParams]);
+  const parentOrigin = useMemo(
+    () => safeTargetOrigin(searchParams.get("parent_origin")),
+    [searchParams]
+  );
 
   const [session, setSession] = useState<CheckoutSession | null>(null);
   const [step, setStep] = useState<CheckoutStep>("loading");
@@ -89,7 +112,10 @@ function EmbeddedPaymentInner() {
   }, [params?.sessionId, searchParams, setTheme, t]);
 
   const selectedCode = selectedMethod?.code?.toLowerCase().replace(/-/g, "_") || "";
-  const pollingEnabled = step === "awaiting" || step === "processing" || (selectedCode === "multibanco" && Boolean(initiateResult));
+  const pollingEnabled =
+    step === "awaiting" ||
+    step === "processing" ||
+    ((selectedCode === "multibanco" || selectedCode === "pix") && Boolean(initiateResult));
 
   const handleSuccess = useCallback(() => {
     setStep("success");
@@ -127,40 +153,46 @@ function EmbeddedPaymentInner() {
     return url.toString();
   }, [params?.sessionId, searchParams]);
 
-  const doInitiate = useCallback(async (methodCode: string, phone?: string) => {
-    if (!session || !params?.sessionId) return;
-    setInitiating(true);
-    setInitiateError(null);
-    try {
-      const result = await initiatePayment({
-        sessionId: params.sessionId,
-        paymentMethod: methodCode,
-        returnUrl: checkoutReturnUrl,
-        customer: {
-          name: customerData.name,
-          email: customerData.email,
-          ...(phone ? { phone } : {}),
-        },
-      });
-      setInitiateResult(result);
-      if (isPhoneMethodCode(methodCode)) setStep("awaiting");
-    } catch (err) {
-      setInitiateError(err instanceof Error ? err.message : t("error.initiateFailed"));
-      setSelectedMethod(null);
-      setInitiateResult(null);
-      setPhoneSubmitted(false);
-    } finally {
-      setInitiating(false);
-    }
-  }, [checkoutReturnUrl, customerData, params?.sessionId, session, t]);
+  const doInitiate = useCallback(
+    async (methodCode: string, phone?: string) => {
+      if (!session || !params?.sessionId) return;
+      setInitiating(true);
+      setInitiateError(null);
+      try {
+        const result = await initiatePayment({
+          sessionId: params.sessionId,
+          paymentMethod: methodCode,
+          returnUrl: checkoutReturnUrl,
+          customer: {
+            name: customerData.name,
+            email: customerData.email,
+            ...(phone ? { phone } : {}),
+          },
+        });
+        setInitiateResult(result);
+        if (isPhoneMethodCode(methodCode)) setStep("awaiting");
+      } catch (err) {
+        setInitiateError(err instanceof Error ? err.message : t("error.initiateFailed"));
+        setSelectedMethod(null);
+        setInitiateResult(null);
+        setPhoneSubmitted(false);
+      } finally {
+        setInitiating(false);
+      }
+    },
+    [checkoutReturnUrl, customerData, params?.sessionId, session, t]
+  );
 
-  const handleSelectMethod = useCallback((method: ApiPaymentMethod) => {
-    setSelectedMethod(method);
-    setInitiateResult(null);
-    setInitiateError(null);
-    setPhoneSubmitted(false);
-    if (isInstantMethodCode(method.code)) void doInitiate(method.code);
-  }, [doInitiate]);
+  const handleSelectMethod = useCallback(
+    (method: ApiPaymentMethod) => {
+      setSelectedMethod(method);
+      setInitiateResult(null);
+      setInitiateError(null);
+      setPhoneSubmitted(false);
+      if (isInstantMethodCode(method.code)) void doInitiate(method.code);
+    },
+    [doInitiate]
+  );
 
   const handleReset = useCallback(() => {
     setSelectedMethod(null);
@@ -174,27 +206,63 @@ function EmbeddedPaymentInner() {
 
   const brandColor = session?.primaryColor || "#111111";
   if (step === "error" || !session) {
-    return <div className="min-h-[100dvh] bg-background"><StatusScreen step="error" brandColor={brandColor} errorMessage={error || t("error.notFound")} onRetry={() => window.location.reload()} /></div>;
+    return (
+      <div className="min-h-[100dvh] bg-slate-50/80 dark:bg-zinc-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-border/70 bg-white dark:bg-zinc-900">
+          <StatusScreen
+            step="error"
+            brandColor={brandColor}
+            errorMessage={error || t("error.notFound")}
+            onRetry={() => window.location.reload()}
+          />
+        </div>
+      </div>
+    );
   }
   if (step === "expired") {
-    return <div className="min-h-[100dvh] bg-background"><StatusScreen step="expired" brandColor={brandColor} /></div>;
+    return (
+      <div className="min-h-[100dvh] bg-slate-50/80 dark:bg-zinc-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-border/70 bg-white dark:bg-zinc-900">
+          <StatusScreen step="expired" brandColor={brandColor} />
+        </div>
+      </div>
+    );
   }
   if (step === "success") {
-    return <div className="min-h-[100dvh] bg-background"><StatusScreen step="success" brandColor={brandColor} storeName={session.storeName} /></div>;
+    return (
+      <div className="min-h-[100dvh] bg-slate-50/80 dark:bg-zinc-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-emerald-500/25 bg-white dark:bg-zinc-900">
+          <StatusScreen step="success" brandColor={brandColor} storeName={session.storeName} />
+        </div>
+      </div>
+    );
   }
   if (step === "processing" || step === "awaiting" || step === "cancelled") {
-    return <div className="min-h-[100dvh] bg-background"><StatusScreen step={step} brandColor={brandColor} storeName={session.storeName} onRetry={handleReset} /></div>;
+    return (
+      <div className="min-h-[100dvh] bg-slate-50/80 dark:bg-zinc-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-border/70 bg-white dark:bg-zinc-900">
+          <StatusScreen
+            step={step}
+            brandColor={brandColor}
+            storeName={session.storeName}
+            onRetry={handleReset}
+          />
+        </div>
+      </div>
+    );
   }
 
   const amountText = formatCurrency(session.amount, session.currency);
   const checkoutData: CheckoutData | null = initiateResult?.checkoutData ?? null;
   const stripeData = checkoutData && isStripeCheckoutData(checkoutData) ? checkoutData : null;
-  const multibancoData = checkoutData && isMultibancoCheckoutData(checkoutData) ? checkoutData : null;
+  const multibancoData =
+    checkoutData && isMultibancoCheckoutData(checkoutData) ? checkoutData : null;
+  const pixData = checkoutData && isPixCheckoutData(checkoutData) ? checkoutData : null;
   const isLocked = initiating || Boolean(initiateResult) || phoneSubmitted;
 
   return (
-    <div className="min-h-[100dvh] bg-background text-foreground px-3 sm:px-4 py-3 sm:py-5">
-      <main className="max-w-xl mx-auto w-full space-y-4">
+    <div className="min-h-[100dvh] flex flex-col bg-slate-50/80 dark:bg-zinc-950 text-foreground px-3 sm:px-4 py-3 sm:py-5">
+      <main className="flex-1 max-w-xl mx-auto w-full space-y-4">
         <PaymentWall
           paymentMethods={session.paymentMethods ?? []}
           enabled
@@ -206,42 +274,120 @@ function EmbeddedPaymentInner() {
 
         <AnimatePresence>
           {initiating && (
-            <motion.div className="rounded-2xl border border-border/20 bg-card/80 p-8 flex flex-col items-center justify-center space-y-4" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-              <div className="h-10 w-10 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: `${brandColor}30`, borderTopColor: "transparent" }} />
+            <motion.div
+              className="rounded-2xl border border-border/70 bg-white dark:bg-zinc-900 p-8 flex flex-col items-center justify-center space-y-4"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+            >
+              <div
+                className="h-10 w-10 rounded-full border-2 border-t-transparent animate-spin"
+                style={{ borderColor: "#10b98140", borderTopColor: "#10b981" }}
+              />
               <p className="text-sm text-muted-foreground">{t("initiate.processing")}</p>
             </motion.div>
           )}
         </AnimatePresence>
 
         {initiateError && !initiating && (
-          <div className="rounded-2xl border border-destructive/20 bg-destructive/[0.03] p-4">
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.04] p-4">
             <p className="text-sm text-destructive">{initiateError}</p>
-            <Button type="button" variant="outline" size="sm" className="mt-3 h-9 text-xs gap-1.5 rounded-lg" onClick={handleReset}>
-              <RotateCcw className="h-3 w-3" />{t("error.tryAgain")}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3 h-9 text-xs gap-1.5 rounded-lg"
+              onClick={handleReset}
+            >
+              <RotateCcw className="h-3 w-3" />
+              {t("error.tryAgain")}
             </Button>
           </div>
         )}
 
         <AnimatePresence mode="wait">
-          {selectedMethod && isPhoneMethodCode(selectedMethod.code) && !initiating && step === "checkout" && (
-            <motion.div key="phone-payment" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-              <PhonePayment method={selectedMethod.code} brandColor={brandColor} onSubmit={(phone) => { setPhoneSubmitted(true); void doInitiate(selectedMethod.code, phone); }} isSubmitting={initiating} isWaiting={phoneSubmitted} />
+          {selectedMethod &&
+            isPhoneMethodCode(selectedMethod.code) &&
+            !initiating &&
+            step === "checkout" && (
+              <motion.div
+                key="phone-payment"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+              >
+                <PhonePayment
+                  method={selectedMethod.code}
+                  brandColor={brandColor}
+                  onSubmit={(phone) => {
+                    setPhoneSubmitted(true);
+                    void doInitiate(selectedMethod.code, phone);
+                  }}
+                  isSubmitting={initiating}
+                  isWaiting={phoneSubmitted}
+                />
+              </motion.div>
+            )}
+
+          {selectedMethod && stripeData && !initiating && (
+            <motion.div
+              key={`stripe-${selectedMethod.code}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              <CardPayment
+                clientSecret={stripeData.clientSecret}
+                publicKey={stripeData.publicKey}
+                returnUrl={checkoutReturnUrl || window.location.href}
+                brandColor={brandColor}
+                amount={amountText}
+              />
             </motion.div>
           )}
 
-          {selectedMethod && stripeData && !initiating && (
-            <motion.div key={`stripe-${selectedMethod.code}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-              <CardPayment clientSecret={stripeData.clientSecret} publicKey={stripeData.publicKey} returnUrl={checkoutReturnUrl || window.location.href} brandColor={brandColor} amount={amountText} />
+          {selectedCode === "pix" && pixData && !stripeData && !initiating && (
+            <motion.div
+              key="pix-payment"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              <AsyncPayment
+                data={pixData}
+                session={session}
+                brandColor={brandColor}
+                variant="pix"
+                onClose={handleReset}
+              />
             </motion.div>
           )}
 
           {selectedCode === "multibanco" && multibancoData && !stripeData && !initiating && (
-            <motion.div key="multibanco-payment" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-              <AsyncPayment data={multibancoData} session={session} brandColor={brandColor} variant="multibanco" onClose={handleReset} />
+            <motion.div
+              key="multibanco-payment"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              <AsyncPayment
+                data={multibancoData}
+                session={session}
+                brandColor={brandColor}
+                variant="multibanco"
+                onClose={handleReset}
+              />
             </motion.div>
           )}
         </AnimatePresence>
       </main>
+
+      {/* Compact embed trust footer */}
+      <footer className="mt-5 pt-3 border-t border-border/40 flex items-center justify-center gap-2 text-[10.5px] text-muted-foreground">
+        <Lock className="h-3 w-3 text-emerald-600 dark:text-lime-400" />
+        <span>{t("footer.poweredBy")}</span>
+        <XPayLogo variant="compact" size="xs" animated={false} />
+      </footer>
     </div>
   );
 }
@@ -249,7 +395,9 @@ function EmbeddedPaymentInner() {
 export default function EmbeddedCheckoutEntry() {
   return (
     <Suspense fallback={<EmbeddedSkeleton />}>
-      <I18nProvider><EmbeddedPaymentInner /></I18nProvider>
+      <I18nProvider>
+        <EmbeddedPaymentInner />
+      </I18nProvider>
     </Suspense>
   );
 }

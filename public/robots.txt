@@ -1,7 +1,7 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://checkout.xpayments.digital/sitemap.xml
+Sitemap: https://checkout.xpay.expert/sitemap.xml
 
 # Block dev/test paths
 Disallow: /api/

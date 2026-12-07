@@ -19,6 +19,7 @@ import type { CheckoutStep } from "@/types/checkout";
 
 function notifyParent(status: "SUCCESS" | "CLOSED" | "CANCELLED") {
   if (typeof window !== "undefined" && window.parent !== window) {
+    window.parent.postMessage({ type: "XPAY_STATUS", status }, "*");
     window.parent.postMessage({ type: "XPAYMENTS_STATUS", status }, "*");
   }
 }
@@ -42,6 +43,7 @@ const scalePop = {
 // ── Success Animation ──
 
 function SuccessCheckmark({ brandColor }: { brandColor: string }) {
+  const accent = brandColor && brandColor !== "#111111" ? brandColor : "#10b981";
   return (
     <motion.div
       className="relative flex items-center justify-center"
@@ -50,8 +52,8 @@ function SuccessCheckmark({ brandColor }: { brandColor: string }) {
       variants={scalePop}
     >
       <div
-        className="flex items-center justify-center h-20 w-20 sm:h-24 sm:w-24 rounded-full"
-        style={{ backgroundColor: `${brandColor}10` }}
+        className="flex items-center justify-center h-20 w-20 sm:h-24 sm:w-24 rounded-full border"
+        style={{ backgroundColor: `${accent}14`, borderColor: `${accent}30` }}
       >
         <motion.div
           initial={{ scale: 0, rotate: -45 }}
@@ -60,7 +62,7 @@ function SuccessCheckmark({ brandColor }: { brandColor: string }) {
         >
           <CheckCircle2
             className="h-10 w-10 sm:h-12 sm:w-12"
-            style={{ color: brandColor }}
+            style={{ color: accent }}
           />
         </motion.div>
       </div>
@@ -68,14 +70,14 @@ function SuccessCheckmark({ brandColor }: { brandColor: string }) {
       {/* Decorative rings */}
       <motion.div
         className="absolute h-28 w-28 sm:h-32 sm:w-32 rounded-full border-2"
-        style={{ borderColor: `${brandColor}15` }}
+        style={{ borderColor: `${accent}20` }}
         initial={{ scale: 0.5, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ delay: 0.1, duration: 0.6 }}
       />
       <motion.div
         className="absolute h-36 w-36 sm:h-40 sm:w-40 rounded-full border"
-        style={{ borderColor: `${brandColor}08` }}
+        style={{ borderColor: `${accent}10` }}
         initial={{ scale: 0.3, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ delay: 0.2, duration: 0.8 }}

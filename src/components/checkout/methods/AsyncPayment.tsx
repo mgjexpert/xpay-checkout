@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Copy, Check, Clock, QrCode, Smartphone, RefreshCw, Shield, Landmark, X } from "lucide-react";
+import { Copy, Check, Clock, QrCode, Smartphone, RefreshCw, Shield, X } from "lucide-react";
+import { MultibancoLogo, PixLogo } from "@/components/checkout/PaymentMethodLogos";
 import type {
   CheckoutSession,
   PixCheckoutData,
@@ -17,6 +18,7 @@ import { useI18n } from "@/lib/i18n";
 
 function notifyParent(status: "SUCCESS" | "CLOSED" | "CANCELLED") {
   if (typeof window !== "undefined" && window.parent !== window) {
+    window.parent.postMessage({ type: "XPAY_STATUS", status }, "*");
     window.parent.postMessage({ type: "XPAYMENTS_STATUS", status }, "*");
   }
 }
@@ -136,6 +138,22 @@ function PixDisplay({
 
   return (
     <div className="space-y-5">
+      {/* Official PIX Header */}
+      <div className="flex items-center justify-between border-b border-border/50 pb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 items-center rounded-lg border border-[#32BCAD]/30 bg-[#32BCAD]/[0.07] px-2.5">
+            <PixLogo className="h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-foreground">{t("pix.scanTitle")}</p>
+            <p className="text-[11px] text-muted-foreground">{t("pix.scanSubtitle")}</p>
+          </div>
+        </div>
+        <span className="rounded-full border border-[#32BCAD]/30 bg-[#32BCAD]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#1f8a7e] dark:text-[#32BCAD]">
+          Instant
+        </span>
+      </div>
+
       {/* QR Code */}
       <div className="flex flex-col items-center gap-4">
         <div className="relative">
@@ -299,16 +317,13 @@ function MultibancoDisplay({
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <div
-          className="flex items-center justify-center h-12 w-12 rounded-2xl"
-          style={{ backgroundColor: `${brandColor}0D` }}
-        >
-          <Landmark className="h-6 w-6" style={{ color: brandColor }} />
+        <div className="flex items-center justify-center h-12 px-3 rounded-2xl border border-[#004B8D]/25 bg-[#004B8D]/[0.06]">
+          <MultibancoLogo className="h-7" />
         </div>
         <p className="text-sm font-semibold text-foreground">
           {t("multibanco.title")}
         </p>
-        <p className="text-[11px] text-muted-foreground/60">
+        <p className="text-[11px] text-muted-foreground">
           {t("multibanco.hint")}
         </p>
       </motion.div>
@@ -378,7 +393,7 @@ export function AsyncPayment({
 }: AsyncPaymentProps) {
   return (
     <motion.div
-      className="rounded-2xl border border-border/30 bg-card/80 backdrop-blur-sm overflow-hidden"
+      className="rounded-2xl border border-border/70 bg-white dark:bg-zinc-900/90 shadow-[0_12px_36px_-24px_rgba(15,23,42,0.22)] overflow-hidden"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}

@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthStore } from "@/stores/auth";
+import { XPayLogo } from "@/components/brand/XPayLogo";
 
 export function AuthScreen() {
   const router = useRouter();
@@ -44,18 +45,11 @@ export function AuthScreen() {
       {/* Top bar */}
       <header className="border-b border-border/40 bg-background/80 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-foreground flex items-center justify-center">
-              <span className="text-background font-bold text-xs">XP</span>
-            </div>
-            <div>
-              <p className="font-semibold text-sm text-foreground leading-tight">
-                XPayments
-              </p>
-              <p className="text-[10px] text-muted-foreground leading-tight">
-                Merchant Portal
-              </p>
-            </div>
+          <div className="flex items-center gap-3">
+            <XPayLogo variant="full" size="sm" />
+            <span className="text-[10px] text-muted-foreground hidden sm:inline">
+              Merchant Portal
+            </span>
           </div>
           <button
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
@@ -148,8 +142,8 @@ export function AuthScreen() {
       <footer className="mt-auto border-t border-border/40 py-4">
         <div className="max-w-5xl mx-auto px-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground/60">
           <span>Powered by</span>
-          <span className="font-semibold text-muted-foreground">XPayments</span>
-          <span>· XPAY Checkout</span>
+          <span className="font-semibold text-muted-foreground">XPay Expert</span>
+          <span>· Global Checkout</span>
         </div>
       </footer>
     </div>

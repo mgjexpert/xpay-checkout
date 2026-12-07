@@ -26,51 +26,55 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "XPayments — Secure Checkout Platform",
-    template: "%s | XPayments Checkout",
+    default: "XPay Expert — Secure Checkout",
+    template: "%s | XPay Expert Checkout",
   },
   description:
-    "XPayments is a white-label, multi-gateway secure payment checkout. Accept PIX, MB WAY, Bizum, Multibanco, and card payments with smart routing and modern UX.",
+    "XPay Expert is a global, multi-gateway secure payment checkout. Accept Cards, Apple Pay, Google Pay, PIX, MB WAY, Multibanco, SEPA, and Klarna with smart routing.",
   keywords: [
+    "XPay Expert",
     "checkout",
     "payment",
     "secure checkout",
     "PIX",
     "MB WAY",
     "Multibanco",
-    "Bizum",
-    "white-label checkout",
+    "SEPA",
+    "Klarna",
+    "Apple Pay",
+    "Google Pay",
     "payment gateway",
     "multi-gateway",
     "Stripe",
     "pagamento",
-    "gateway de pagamento",
     "checkout seguro",
-    "smart routing",
-    "drop-in checkout",
     "payment orchestration",
   ],
-  authors: [{ name: "XPAY" }],
-  creator: "NexFlowX Hub",
-  publisher: "NexFlowX Hub",
+  authors: [{ name: "XPay Expert" }],
+  creator: "XPay Expert",
+  publisher: "XPay Expert",
   icons: {
-    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
-    apple: "/favicon.svg",
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/xpay-logo.jpg", type: "image/jpeg" },
+    ],
+    apple: "/xpay-logo.jpg",
   },
   openGraph: {
-    title: "XPayments — Secure Checkout Platform",
+    title: "XPay Expert — Secure Checkout",
     description:
-      "White-label, multi-gateway secure payment checkout. Smart routing for PIX, MB WAY, Bizum, Multibanco, and card payments.",
+      "Global multi-gateway secure payment checkout. Smart routing for Cards, Apple Pay, Google Pay, PIX, MB WAY, Multibanco, SEPA, and Klarna.",
     type: "website",
     locale: "pt_PT",
     alternateLocale: ["pt_BR", "en_US", "es_ES", "fr_FR"],
-    siteName: "XPayments",
+    siteName: "XPay Expert",
+    images: [{ url: "/xpay-logo.jpg" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "XPayments — Secure Checkout Platform",
+    title: "XPay Expert — Secure Checkout",
     description:
-      "White-label, multi-gateway secure payment checkout with smart routing.",
+      "Global multi-gateway secure payment checkout powered by XPay Expert.",
   },
   robots: {
     index: true,
@@ -83,7 +87,7 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://checkout.xpay.expert"),
 };
 
 export default function RootLayout({

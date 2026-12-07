@@ -129,22 +129,22 @@ export function CustomerBlock({
   const countryList = COUNTRIES[locale] || COUNTRIES.en;
 
   const inputClasses = (field: string) =>
-    `h-11 sm:h-12 rounded-xl border-border/30 bg-background px-4 text-sm transition-all duration-200
-    focus-visible:border-foreground/20 focus-visible:ring-1 focus-visible:ring-foreground/10 focus-visible:ring-offset-1
-    placeholder:text-muted-foreground/40
+    `h-11 rounded-xl border-border/70 bg-white dark:bg-zinc-950/60 px-3.5 text-sm transition-all duration-150
+    focus-visible:border-emerald-500/60 focus-visible:ring-2 focus-visible:ring-emerald-500/15 focus-visible:ring-offset-0
+    placeholder:text-muted-foreground/45
     ${touched[field] && errors[field]
-      ? "border-destructive/50 focus-visible:border-destructive focus-visible:ring-destructive/20"
+      ? "border-destructive/60 focus-visible:border-destructive focus-visible:ring-destructive/15"
       : isValid
-        ? "border-green-500/30 focus-visible:border-green-500/40"
+        ? "border-emerald-500/40 focus-visible:border-emerald-500/60"
         : ""
     }`;
 
   return (
     <motion.div
-      className="rounded-2xl border border-border/30 bg-card/80 backdrop-blur-sm overflow-hidden"
-      initial={{ opacity: 0, y: 12 }}
+      className="rounded-2xl border border-border/70 bg-white dark:bg-zinc-900/90 shadow-[0_12px_36px_-24px_rgba(15,23,42,0.22)] overflow-hidden"
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.03, ease: [0.25, 0.1, 0.25, 1] }}
+      transition={{ duration: 0.35, delay: 0.03, ease: [0.25, 0.1, 0.25, 1] }}
     >
       {/* Section header */}
       <div className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4">

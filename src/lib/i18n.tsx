@@ -161,9 +161,13 @@ const translations: Record<Locale, Record<string, string>> = {
     "error.paymentFailedDesc": "O pagamento não pôde ser processado. Tente novamente com outro método.",
 
     // Footer
-    "footer.poweredBy": "",
-    "footer.xpayments": "",
+    "footer.poweredBy": "Processado por",
+    "footer.brand": "XPay Expert",
     "footer.secure": "Pagamento Seguro",
+    "trust.tls": "Encriptação TLS 256-bit",
+    "trust.pci": "PCI-DSS Nível 1 via Stripe",
+    "method.sepa": "SEPA",
+    "method.klarna": "Klarna",
 
     // Session
     "session.expiresIn": "Expira em {time}",
@@ -306,9 +310,13 @@ const translations: Record<Locale, Record<string, string>> = {
     "error.paymentFailedDesc": "The payment could not be processed. Please try another method.",
 
     // Footer
-    "footer.poweredBy": "",
-    "footer.xpayments": "",
+    "footer.poweredBy": "Powered by",
+    "footer.brand": "XPay Expert",
     "footer.secure": "Secure Payment",
+    "trust.tls": "256-bit TLS Encryption",
+    "trust.pci": "PCI-DSS Level 1 via Stripe",
+    "method.sepa": "SEPA",
+    "method.klarna": "Klarna",
 
     // Session
     "session.expiresIn": "Expires in {time}",
@@ -451,9 +459,13 @@ const translations: Record<Locale, Record<string, string>> = {
     "error.paymentFailedDesc": "No se pudo procesar el pago. Prueba con otro método.",
 
     // Footer
-    "footer.poweredBy": "",
-    "footer.xpayments": "",
+    "footer.poweredBy": "Procesado por",
+    "footer.brand": "XPay Expert",
     "footer.secure": "Pago Seguro",
+    "trust.tls": "Cifrado TLS 256-bit",
+    "trust.pci": "PCI-DSS Nivel 1 vía Stripe",
+    "method.sepa": "SEPA",
+    "method.klarna": "Klarna",
 
     // Session
     "session.expiresIn": "Expira en {time}",
@@ -596,9 +608,13 @@ const translations: Record<Locale, Record<string, string>> = {
     "error.paymentFailedDesc": "Le paiement n'a pas pu être traité. Essayez une autre méthode.",
 
     // Footer
-    "footer.poweredBy": "",
-    "footer.xpayments": "",
+    "footer.poweredBy": "Propulsé par",
+    "footer.brand": "XPay Expert",
     "footer.secure": "Paiement Sécurisé",
+    "trust.tls": "Chiffrement TLS 256-bit",
+    "trust.pci": "PCI-DSS Niveau 1 via Stripe",
+    "method.sepa": "SEPA",
+    "method.klarna": "Klarna",
 
     // Session
     "session.expiresIn": "Expire dans {time}",
@@ -743,12 +759,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem("xpayments-locale") as Locale | null;
+    const stored = (localStorage.getItem("xpay-locale") ||
+      localStorage.getItem("xpayments-locale")) as Locale | null;
     const detected = stored || detectLocale();
     const country = detectCountryCode();
 
     if (!stored) {
-      localStorage.setItem("xpayments-locale", detected);
+      localStorage.setItem("xpay-locale", detected);
     }
 
     const id = requestAnimationFrame(() => {
@@ -761,7 +778,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
-    localStorage.setItem("xpayments-locale", l);
+    localStorage.setItem("xpay-locale", l);
   }, []);
 
   const t = useCallback(

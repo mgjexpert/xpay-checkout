@@ -1,4 +1,4 @@
-// ── Auth Types for XPayments Master Backend ──
+// ── Auth Types for XPay Expert Backend ──
 
 export interface MerchantUser {
   id: string;
