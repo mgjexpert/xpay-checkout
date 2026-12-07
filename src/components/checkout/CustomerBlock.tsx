@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { User, Mail, Phone, MapPin, Building2, ChevronDown, CheckCircle2, IdCard } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { useI18n, COUNTRIES } from "@/lib/i18n";
 import { useCountry } from "@/hooks/use-country";
 
@@ -129,22 +129,22 @@ export function CustomerBlock({
   const countryList = COUNTRIES[locale] || COUNTRIES.en;
 
   const inputClasses = (field: string) =>
-    `h-11 rounded-xl border-border/70 bg-white dark:bg-zinc-950/60 px-3.5 text-sm transition-all duration-150
-    focus-visible:border-emerald-500/60 focus-visible:ring-2 focus-visible:ring-emerald-500/15 focus-visible:ring-offset-0
-    placeholder:text-muted-foreground/45
+    `h-11 rounded-lg border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3.5 text-sm transition-colors duration-150
+    focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600/15 focus-visible:ring-offset-0
+    placeholder:text-slate-400 dark:placeholder:text-zinc-500
     ${touched[field] && errors[field]
-      ? "border-destructive/60 focus-visible:border-destructive focus-visible:ring-destructive/15"
+      ? "border-red-500 focus-visible:border-red-600 focus-visible:ring-red-600/15"
       : isValid
-        ? "border-emerald-500/40 focus-visible:border-emerald-500/60"
+        ? "border-emerald-600/40 focus-visible:border-emerald-600"
         : ""
     }`;
 
   return (
     <motion.div
-      className="rounded-2xl border border-border/70 bg-white dark:bg-zinc-900/90 shadow-[0_12px_36px_-24px_rgba(15,23,42,0.22)] overflow-hidden"
-      initial={{ opacity: 0, y: 10 }}
+      className="rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: 0.03, ease: [0.25, 0.1, 0.25, 1] }}
+      transition={{ duration: 0.28, delay: 0.02, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* Section header */}
       <div className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4">

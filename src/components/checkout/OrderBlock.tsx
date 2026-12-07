@@ -1,12 +1,12 @@
 "use client";
 
 import { Clock, Lock, Receipt, ShieldCheck } from "lucide-react";
+import { motion } from "motion/react";
 import type { CheckoutSession } from "@/types/checkout";
 import { formatCurrency } from "@/types/checkout";
 import { useI18n } from "@/lib/i18n";
 import { CountdownTimer } from "@/components/checkout/CountdownTimer";
 import { CardBrandStrip } from "@/components/checkout/PaymentMethodLogos";
-import { motion } from "framer-motion";
 
 interface OrderBlockProps {
   session: CheckoutSession;
@@ -19,31 +19,24 @@ export function OrderBlock({ session, brandColor, onExpire }: OrderBlockProps) {
   const { amount, currency, reference, storeName, description, expiresAt, metadata } = session;
 
   const expiration = expiresAt || metadata?.expiresAt;
+  const accent = brandColor && brandColor !== "#111111" ? brandColor : "#059669";
 
   return (
     <motion.div
-      className="rounded-2xl border border-border/70 bg-white dark:bg-zinc-900/90 shadow-[0_12px_36px_-24px_rgba(15,23,42,0.22)] overflow-hidden"
-      initial={{ opacity: 0, y: 10 }}
+      className="rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden"
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
-      {/* Top accent bar */}
-      <div
-        className="h-1 w-full"
-        style={{
-          background:
-            brandColor && brandColor !== "#111111"
-              ? `linear-gradient(90deg, ${brandColor}, #10b981)`
-              : "linear-gradient(90deg, #84cc16, #10b981)",
-        }}
-      />
+      {/* Restrained 2px institutional top rule */}
+      <div className="h-[2px] w-full" style={{ backgroundColor: accent }} />
 
       {/* Header */}
       <div className="px-5 sm:px-6 pt-5 pb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {session.logoUrl ? (
-              <div className="h-10 w-10 rounded-xl border border-border/60 bg-white p-1.5 flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-lg border border-slate-200/80 dark:border-zinc-800 bg-white p-1.5 flex items-center justify-center shrink-0">
                 <img
                   src={session.logoUrl}
                   alt={storeName}
@@ -52,20 +45,20 @@ export function OrderBlock({ session, brandColor, onExpire }: OrderBlockProps) {
               </div>
             ) : (
               <div
-                className="flex items-center justify-center h-10 w-10 rounded-xl shrink-0 border"
+                className="flex items-center justify-center h-10 w-10 rounded-lg shrink-0 border"
                 style={{
-                  backgroundColor: `${brandColor}10`,
-                  borderColor: `${brandColor}22`,
+                  backgroundColor: `${accent}0D`,
+                  borderColor: `${accent}24`,
                 }}
               >
-                <Receipt className="h-4 w-4" style={{ color: brandColor }} />
+                <Receipt className="h-4 w-4" style={{ color: accent }} />
               </div>
             )}
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-zinc-400">
                 {t("block.order.title")}
               </p>
-              <h2 className="text-sm font-semibold text-foreground truncate mt-0.5">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100 truncate mt-0.5">
                 {storeName}
               </h2>
             </div>
@@ -77,12 +70,12 @@ export function OrderBlock({ session, brandColor, onExpire }: OrderBlockProps) {
                 const isUrgent = !isExpired && total <= 300;
                 return (
                   <span
-                    className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full border shrink-0 tabular-nums transition-colors ${
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-md border shrink-0 tabular-nums transition-colors ${
                       isExpired
-                        ? "text-destructive border-destructive/30 bg-destructive/5"
+                        ? "text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40"
                         : isUrgent
-                          ? "text-amber-700 dark:text-amber-300 border-amber-500/30 bg-amber-500/10"
-                          : "text-emerald-700 dark:text-emerald-300 border-emerald-500/25 bg-emerald-500/[0.07]"
+                          ? "text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40"
+                          : "text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/40"
                     }`}
                   >
                     <Clock className="h-3 w-3" />
@@ -95,25 +88,25 @@ export function OrderBlock({ session, brandColor, onExpire }: OrderBlockProps) {
         </div>
       </div>
 
-      <div className="h-px bg-border/50 mx-5 sm:mx-6" />
+      <div className="h-px bg-slate-100 dark:bg-zinc-800 mx-5 sm:mx-6" />
 
       {/* Amount & Details */}
       <div className="px-5 sm:px-6 py-5 sm:py-6 space-y-4">
         {description && (
-          <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+          <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
             {description}
           </p>
         )}
 
-        <div className="rounded-xl border border-border/60 bg-slate-50/80 dark:bg-zinc-950/60 px-4 py-4">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+        <div className="rounded-lg border border-slate-200/80 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-950/60 px-4 py-4">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-zinc-400">
             {t("block.order.amount")}
           </p>
           <div className="mt-1.5 flex items-baseline justify-between gap-3">
-            <p className="text-3xl sm:text-[2.25rem] font-bold text-foreground tracking-tight leading-none tabular-nums">
+            <p className="text-3xl sm:text-[2.125rem] font-semibold text-slate-950 dark:text-zinc-50 tracking-tight leading-none tabular-nums">
               {formatCurrency(amount, currency)}
             </p>
-            <span className="rounded-md border border-border/70 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-mono font-semibold text-muted-foreground uppercase">
+            <span className="rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-mono font-semibold text-slate-600 dark:text-zinc-300 uppercase">
               {currency}
             </span>
           </div>
@@ -121,8 +114,8 @@ export function OrderBlock({ session, brandColor, onExpire }: OrderBlockProps) {
 
         {reference && (
           <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
-            <span className="text-muted-foreground">{t("block.order.reference")}</span>
-            <span className="font-mono font-medium text-foreground/85 bg-muted/60 px-2.5 py-1 rounded-md border border-border/50 truncate max-w-[200px]">
+            <span className="text-slate-500 dark:text-zinc-400">{t("block.order.reference")}</span>
+            <span className="font-mono font-medium text-slate-800 dark:text-zinc-200 bg-slate-100/80 dark:bg-zinc-800/80 px-2.5 py-1 rounded border border-slate-200/70 dark:border-zinc-700 truncate max-w-[200px] tabular-nums">
               {reference}
             </span>
           </div>
@@ -130,16 +123,16 @@ export function OrderBlock({ session, brandColor, onExpire }: OrderBlockProps) {
       </div>
 
       {/* Trust & Accepted Cards Strip */}
-      <div className="border-t border-border/50 bg-slate-50/70 dark:bg-zinc-950/40 px-5 sm:px-6 py-4 space-y-3">
+      <div className="border-t border-slate-100 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 px-5 sm:px-6 py-4 space-y-3">
         <CardBrandStrip />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
           <span className="inline-flex items-center gap-1.5">
-            <Lock className="h-3 w-3 text-emerald-600 dark:text-lime-400" />
+            <Lock className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
             {t("trust.tls")}
           </span>
-          <span className="text-border">•</span>
+          <span className="text-slate-300 dark:text-zinc-700">•</span>
           <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-lime-400" />
+            <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
             {t("trust.pci")}
           </span>
         </div>

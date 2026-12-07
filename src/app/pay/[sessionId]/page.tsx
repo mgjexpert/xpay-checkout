@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { Lock, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -64,37 +64,37 @@ function postParent(
 
 function CheckoutSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50/80 dark:bg-zinc-950">
-      <div className="h-[2px] w-full bg-gradient-to-r from-lime-400 via-emerald-500 to-teal-500" />
-      <header className="sticky top-0 z-50 backdrop-blur-xl bg-white/85 dark:bg-zinc-950/85 border-b border-border/50">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-zinc-950">
+      <div className="h-[2px] w-full bg-emerald-600" />
+      <header className="sticky top-0 z-50 bg-white dark:bg-zinc-950 border-b border-slate-200/90 dark:border-zinc-800">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Skeleton className="h-8 w-8 rounded-lg" />
             <Skeleton className="h-4 w-32" />
           </div>
-          <Skeleton className="h-8 w-24 rounded-full" />
+          <Skeleton className="h-8 w-24 rounded-md" />
         </div>
       </header>
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          <div className="lg:col-span-5 rounded-2xl border border-border/60 bg-white dark:bg-zinc-900 p-6 space-y-4">
+          <div className="lg:col-span-5 rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4">
             <Skeleton className="h-5 w-36" />
-            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-lg" />
             <Skeleton className="h-6 w-48" />
           </div>
           <div className="lg:col-span-7 space-y-5">
-            <div className="rounded-2xl border border-border/60 bg-white dark:bg-zinc-900 p-6 space-y-4">
+            <div className="rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4">
               <Skeleton className="h-5 w-40" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Skeleton className="h-11 w-full rounded-xl" />
-                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-lg" />
+                <Skeleton className="h-11 w-full rounded-lg" />
               </div>
             </div>
-            <div className="rounded-2xl border border-border/60 bg-white dark:bg-zinc-900 p-6 space-y-4">
+            <div className="rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4">
               <Skeleton className="h-5 w-40" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Skeleton className="h-28 w-full rounded-xl" />
-                <Skeleton className="h-28 w-full rounded-xl" />
+                <Skeleton className="h-28 w-full rounded-lg" />
+                <Skeleton className="h-28 w-full rounded-lg" />
               </div>
             </div>
           </div>
@@ -113,7 +113,8 @@ function CheckoutPageInner() {
   const embedded = searchParams.get("embedded") === "1";
   const returnedFromProvider =
     searchParams.get("return") === "1" ||
-    searchParams.get("status") === "success";
+    searchParams.get("status") === "success" ||
+    Boolean(searchParams.get("payment_intent"));
   const parentOrigin = useMemo(
     () => safeTargetOrigin(searchParams.get("parent_origin")),
     [searchParams]
@@ -133,7 +134,10 @@ function CheckoutPageInner() {
   const [initiateError, setInitiateError] = useState<string | null>(null);
   const [initiateResult, setInitiateResult] = useState<NormalisedInitiateResult | null>(null);
   const [phoneSubmitted, setPhoneSubmitted] = useState(false);
+
   const successNotified = useRef(false);
+  const inFlightRef = useRef(false);
+  const attemptCounterRef = useRef(1);
 
   useEffect(() => {
     const forcedTheme = searchParams.get("theme");
@@ -142,12 +146,16 @@ function CheckoutPageInner() {
   }, [searchParams, session?.metadata?.theme, setTheme]);
 
   useEffect(() => {
+    let active = true;
+
     async function load() {
       const sessionId = params?.sessionId;
       if (!sessionId) return;
 
       try {
         const data = await getSession(sessionId);
+        if (!active) return;
+
         setSession(data);
         const status = String(data.metadata?.checkoutStatus ?? "pending").toLowerCase();
 
@@ -155,21 +163,44 @@ function CheckoutPageInner() {
           setStep("success");
         } else if (status === "expired") {
           setStep("expired");
-        } else if (["failed", "cancelled", "canceled"].includes(status)) {
-          setInitiateError("O pagamento anterior não foi concluído. Pode tentar novamente.");
+        } else if (["cancelled", "canceled"].includes(status)) {
+          setStep("cancelled");
+        } else if (status === "processing") {
+          setStep("processing");
+        } else if (status === "failed") {
+          setInitiateError(
+            data.failureReason ||
+              "O pagamento anterior não foi concluído. Confirme os dados e tente novamente."
+          );
           setStep("checkout");
+        } else if (data.activeAction && isMultibancoCheckoutData(data.activeAction)) {
+          // Recover active Multibanco voucher across page reload
+          const mbMethod =
+            data.paymentMethods?.find((m) => m.code.toLowerCase() === "multibanco") ?? {
+              code: "multibanco",
+              label: "Multibanco",
+            };
+          setSelectedMethod(mbMethod);
+          setInitiateResult({ gateway: "STRIPE", checkoutData: data.activeAction });
+          setStep("checkout");
+        } else if (status === "requires_action" && returnedFromProvider) {
+          setStep("processing");
         } else if (returnedFromProvider) {
           setStep("processing");
         } else {
           setStep("checkout");
         }
       } catch (err) {
+        if (!active) return;
         setError(err instanceof Error ? err.message : t("error.loadFailed"));
         setStep("error");
       }
     }
 
     void load();
+    return () => {
+      active = false;
+    };
   }, [params?.sessionId, returnedFromProvider, t]);
 
   const handlePollingSuccess = useCallback(() => {
@@ -184,6 +215,11 @@ function CheckoutPageInner() {
     setStep("expired");
   }, []);
 
+  const handlePollingCancelled = useCallback(() => {
+    setStep("cancelled");
+    postParent("CANCELLED", parentOrigin);
+  }, [parentOrigin]);
+
   const selectedCode = selectedMethod?.code?.toLowerCase().replace(/-/g, "_") || "";
   const pollingEnabled =
     step === "awaiting" ||
@@ -197,12 +233,24 @@ function CheckoutPageInner() {
     maxAttempts: 200,
     onSuccess: handlePollingSuccess,
     onExpired: handlePollingExpired,
+    onCancelled: handlePollingCancelled,
     onError: (message) => {
-      if (!message.startsWith("Status:")) return;
-      setInitiateError("Pagamento não concluído. Confirme os dados e tente novamente.");
+      if (message === "Polling timeout") {
+        setInitiateError("Tempo limite de confirmação excedido. Atualize a página ou tente novamente.");
+        setStep("checkout");
+        return;
+      }
+      if (message.startsWith("Declined: ")) {
+        setInitiateError(message.slice("Declined: ".length));
+      } else if (message.startsWith("Status:")) {
+        setInitiateError("Pagamento não concluído. Confirme os dados e tente novamente.");
+      } else {
+        return;
+      }
       setSelectedMethod(null);
       setInitiateResult(null);
       setPhoneSubmitted(false);
+      inFlightRef.current = false;
       setStep("checkout");
     },
   });
@@ -227,16 +275,21 @@ function CheckoutPageInner() {
 
   const doInitiate = useCallback(
     async (methodCode: string, phone?: string) => {
-      if (!session || !params.sessionId) return;
+      if (!session || !params.sessionId || inFlightRef.current) return;
 
+      inFlightRef.current = true;
       setInitiating(true);
       setInitiateError(null);
+
+      const normalizedCode = methodCode.toLowerCase().replace(/-/g, "_");
+      const idempotencyKey = `xpay_chk_${params.sessionId}_${normalizedCode}_a${attemptCounterRef.current}`;
 
       try {
         const result = await initiatePayment({
           sessionId: params.sessionId,
           paymentMethod: methodCode,
           returnUrl: checkoutReturnUrl,
+          idempotencyKey,
           customer: {
             name: customerData.name,
             email: customerData.email,
@@ -247,7 +300,7 @@ function CheckoutPageInner() {
 
         setInitiateResult(result);
 
-        if (isPhoneMethodCode(methodCode)) {
+        if (isPhoneMethodCode(methodCode) && !isStripeCheckoutData(result.checkoutData)) {
           setStep("awaiting");
         }
       } catch (err) {
@@ -255,7 +308,9 @@ function CheckoutPageInner() {
         setSelectedMethod(null);
         setInitiateResult(null);
         setPhoneSubmitted(false);
+        attemptCounterRef.current += 1;
       } finally {
+        inFlightRef.current = false;
         setInitiating(false);
       }
     },
@@ -264,7 +319,7 @@ function CheckoutPageInner() {
 
   const handleSelectMethod = useCallback(
     (method: ApiPaymentMethod) => {
-      if (!customerValid) return;
+      if (!customerValid || inFlightRef.current) return;
       setSelectedMethod(method);
       setInitiateResult(null);
       setInitiateError(null);
@@ -276,7 +331,7 @@ function CheckoutPageInner() {
 
   const handlePhoneSubmit = useCallback(
     (phone: string) => {
-      if (!selectedMethod) return;
+      if (!selectedMethod || inFlightRef.current) return;
       setPhoneSubmitted(true);
       void doInitiate(selectedMethod.code, phone);
     },
@@ -284,6 +339,8 @@ function CheckoutPageInner() {
   );
 
   const handleReset = useCallback(() => {
+    attemptCounterRef.current += 1;
+    inFlightRef.current = false;
     setSelectedMethod(null);
     setInitiateResult(null);
     setInitiateError(null);
@@ -293,14 +350,14 @@ function CheckoutPageInner() {
 
   if (step === "loading") return <CheckoutSkeleton />;
 
-  const brandColor = session?.primaryColor || "#111111";
+  const brandColor = session?.primaryColor || "#059669";
 
   if (step === "error" || !session) {
     return (
       <CheckoutFrame embedded={embedded}>
         {!embedded && <MinimalHeader />}
         <main className="flex-1 flex items-center justify-center px-4">
-          <div className="w-full max-w-md rounded-2xl border border-border/70 bg-white dark:bg-zinc-900 shadow-sm">
+          <div className="w-full max-w-md rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <StatusScreen
               step="error"
               brandColor={brandColor}
@@ -324,7 +381,7 @@ function CheckoutPageInner() {
           onClose={() => postParent("CLOSED", parentOrigin)}
         />
         <main className="flex-1 flex items-center justify-center px-4">
-          <div className="w-full max-w-md rounded-2xl border border-border/70 bg-white dark:bg-zinc-900 shadow-sm">
+          <div className="w-full max-w-md rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <StatusScreen step="expired" brandColor={brandColor} />
           </div>
         </main>
@@ -344,12 +401,13 @@ function CheckoutPageInner() {
           onClose={() => postParent("CLOSED", parentOrigin)}
         />
         <main className="flex-1 flex items-center justify-center px-4">
-          <div className="w-full max-w-md rounded-2xl border border-emerald-500/25 bg-white dark:bg-zinc-900 shadow-[0_18px_48px_-24px_rgba(16,185,129,0.28)]">
+          <div className="w-full max-w-md rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-zinc-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <StatusScreen
               step="success"
               brandColor={brandColor}
               storeName={session.storeName}
               returnUrl={merchantReturnUrl}
+              autoReturnSeconds={session.autoReturnSeconds}
             />
           </div>
         </main>
@@ -368,7 +426,7 @@ function CheckoutPageInner() {
           onClose={() => postParent("CLOSED", parentOrigin)}
         />
         <main className="flex-1 flex items-center justify-center px-4">
-          <div className="w-full max-w-md rounded-2xl border border-border/70 bg-white dark:bg-zinc-900 shadow-sm">
+          <div className="w-full max-w-md rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <StatusScreen
               step={step}
               brandColor={brandColor}
@@ -384,13 +442,15 @@ function CheckoutPageInner() {
 
   const amountText = formatCurrency(session.amount, session.currency);
   const checkoutData: CheckoutData | null = initiateResult?.checkoutData ?? null;
-  const stripeData = checkoutData && isStripeCheckoutData(checkoutData) ? checkoutData : null;
   const multibancoData =
     checkoutData && isMultibancoCheckoutData(checkoutData) ? checkoutData : null;
   const pixData = checkoutData && isPixCheckoutData(checkoutData) ? checkoutData : null;
+  const stripeData =
+    checkoutData && !multibancoData && isStripeCheckoutData(checkoutData) ? checkoutData : null;
   const isLocked = initiating || Boolean(initiateResult) || phoneSubmitted;
   const initialName = String(session.metadata?.customerName ?? "");
   const initialEmail = String(session.metadata?.customerEmail ?? "");
+  const requireCpf = session.currency.toUpperCase() === "BRL" || selectedCode === "pix";
 
   const paymentColumn = (
     <div className="space-y-4 sm:space-y-5">
@@ -399,7 +459,7 @@ function CheckoutPageInner() {
         brandColor={brandColor}
         initialName={initialName}
         initialEmail={initialEmail}
-        requireDocument={false}
+        requireDocument={requireCpf}
         onValidityChange={handleCustomerValidityChange}
       />
 
@@ -415,19 +475,15 @@ function CheckoutPageInner() {
       <AnimatePresence>
         {initiating && (
           <motion.div
-            className="rounded-2xl border border-border/70 bg-white dark:bg-zinc-900 p-8 flex flex-col items-center justify-center space-y-4 shadow-sm"
-            initial={{ opacity: 0, y: 8 }}
+            className="rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 flex flex-col items-center justify-center space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
+            exit={{ opacity: 0, y: -6 }}
           >
-            <div
-              className="h-10 w-10 rounded-full border-2 border-t-transparent animate-spin"
-              style={{
-                borderColor: "#10b98140",
-                borderTopColor: "#10b981",
-              }}
-            />
-            <p className="text-sm font-medium text-muted-foreground">{t("initiate.processing")}</p>
+            <div className="h-8 w-8 rounded-full border-2 border-emerald-600/25 border-t-emerald-600 animate-spin" />
+            <p className="text-sm font-medium text-slate-600 dark:text-zinc-400">
+              {t("initiate.processing")}
+            </p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -435,17 +491,18 @@ function CheckoutPageInner() {
       <AnimatePresence>
         {initiateError && !initiating && (
           <motion.div
-            className="rounded-2xl border border-destructive/30 bg-destructive/[0.04] p-4 sm:p-5"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
+            role="alert"
+            className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/30 p-4 sm:p-5"
+            initial={{ opacity: 0, x: -4 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0 }}
           >
-            <p className="text-sm font-medium text-destructive">{initiateError}</p>
+            <p className="text-sm font-medium text-red-700 dark:text-red-400">{initiateError}</p>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="mt-3 h-9 text-xs gap-1.5 rounded-lg"
+              className="mt-3 h-9 text-xs gap-1.5 rounded-lg bg-white dark:bg-zinc-900"
               onClick={handleReset}
             >
               <RotateCcw className="h-3 w-3" />
@@ -458,13 +515,14 @@ function CheckoutPageInner() {
       <AnimatePresence mode="wait">
         {selectedMethod &&
           isPhoneMethodCode(selectedMethod.code) &&
+          !stripeData &&
           !initiating &&
           step === "checkout" && (
             <motion.div
               key="phone-payment"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -8 }}
             >
               <PhonePayment
                 method={selectedMethod.code}
@@ -479,9 +537,9 @@ function CheckoutPageInner() {
         {selectedMethod && stripeData && !initiating && (
           <motion.div
             key={`stripe-${selectedMethod.code}`}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
+            exit={{ opacity: 0, y: -8 }}
           >
             <CardPayment
               clientSecret={stripeData.clientSecret}
@@ -489,6 +547,7 @@ function CheckoutPageInner() {
               returnUrl={checkoutReturnUrl || window.location.href}
               brandColor={brandColor}
               amount={amountText}
+              onConfirmedSuccess={handlePollingSuccess}
             />
           </motion.div>
         )}
@@ -496,9 +555,9 @@ function CheckoutPageInner() {
         {selectedCode === "pix" && pixData && !stripeData && !initiating && (
           <motion.div
             key="pix-payment"
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
+            exit={{ opacity: 0, y: -8 }}
           >
             <AsyncPayment
               data={pixData}
@@ -510,12 +569,12 @@ function CheckoutPageInner() {
           </motion.div>
         )}
 
-        {selectedCode === "multibanco" && multibancoData && !stripeData && !initiating && (
+        {multibancoData && !initiating && (
           <motion.div
             key="multibanco-payment"
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
+            exit={{ opacity: 0, y: -8 }}
           >
             <AsyncPayment
               data={multibancoData}
@@ -551,7 +610,6 @@ function CheckoutPageInner() {
           </div>
         ) : (
           <div className="max-w-5xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            {/* Left column: Order Summary (sticky on desktop) */}
             <div className="lg:col-span-5 lg:sticky lg:top-24">
               <OrderBlock
                 session={session}
@@ -560,7 +618,6 @@ function CheckoutPageInner() {
               />
             </div>
 
-            {/* Right column: Focused Payment Flow */}
             <div className="lg:col-span-7">{paymentColumn}</div>
           </div>
         )}
@@ -574,11 +631,9 @@ function CheckoutPageInner() {
 function CheckoutFrame({ embedded, children }: { embedded: boolean; children: React.ReactNode }) {
   return (
     <div
-      className={`${embedded ? "min-h-[100dvh]" : "min-h-screen"} flex flex-col bg-slate-50/80 dark:bg-zinc-950 text-foreground`}
+      className={`${embedded ? "min-h-[100dvh]" : "min-h-screen"} flex flex-col bg-[#F8FAFC] dark:bg-zinc-950 text-slate-900 dark:text-zinc-100`}
     >
-      {!embedded && (
-        <div className="h-[2px] w-full bg-gradient-to-r from-lime-400 via-emerald-500 to-teal-500 shrink-0" />
-      )}
+      {!embedded && <div className="h-[2px] w-full bg-emerald-600 shrink-0" />}
       {children}
     </div>
   );
@@ -586,12 +641,12 @@ function CheckoutFrame({ embedded, children }: { embedded: boolean; children: Re
 
 function MinimalHeader() {
   return (
-    <header className="sticky top-0 z-50 backdrop-blur-xl bg-white/85 dark:bg-zinc-950/85 border-b border-border/50">
+    <header className="sticky top-0 z-50 bg-white dark:bg-zinc-950 border-b border-slate-200/90 dark:border-zinc-800">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
         <XPayLogo variant="compact" size="sm" />
         <div className="flex items-center gap-2">
           <LanguageSelector />
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+          <div className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-2.5 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
             <Lock className="h-3 w-3" />
             <span className="hidden sm:inline">TLS 256-bit</span>
           </div>
@@ -613,6 +668,7 @@ function CheckoutHeader({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const accent = brandColor && brandColor !== "#111111" ? brandColor : "#0f172a";
 
   const handleClose = useCallback(() => {
     if (embedded) {
@@ -627,7 +683,7 @@ function CheckoutHeader({
   }, [embedded, onClose, session.returnUrl]);
 
   return (
-    <header className="sticky top-0 z-50 backdrop-blur-xl bg-white/85 dark:bg-zinc-950/85 border-b border-border/50">
+    <header className="sticky top-0 z-50 bg-white dark:bg-zinc-950 border-b border-slate-200/90 dark:border-zinc-800">
       <div
         className={`${embedded ? "max-w-xl" : "max-w-5xl"} mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between`}
       >
@@ -636,7 +692,7 @@ function CheckoutHeader({
             variant="ghost"
             size="sm"
             onClick={handleClose}
-            className="h-8 w-8 p-0 shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-lg"
+            className="h-8 w-8 p-0 shrink-0 text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100 rounded-md"
             aria-label={t("header.close")}
           >
             <X className="h-4 w-4" />
@@ -651,12 +707,12 @@ function CheckoutHeader({
           ) : (
             <div className="flex items-center gap-2.5 min-w-0">
               <div
-                className="h-8 w-8 rounded-lg flex items-center justify-center text-white font-bold text-[10px] shrink-0 tracking-tight shadow-xs"
-                style={{ backgroundColor: brandColor }}
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-white font-bold text-[10px] shrink-0 tracking-tight"
+                style={{ backgroundColor: accent }}
               >
                 {session.storeName.slice(0, 2).toUpperCase()}
               </div>
-              <span className="font-semibold text-sm text-foreground truncate">
+              <span className="font-semibold text-sm text-slate-900 dark:text-zinc-100 truncate">
                 {session.storeName}
               </span>
             </div>
@@ -665,7 +721,7 @@ function CheckoutHeader({
 
         <div className="flex items-center gap-2">
           <LanguageSelector />
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 shrink-0">
+          <div className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-2.5 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-300 shrink-0">
             <ShieldCheck className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">{t("header.secure")}</span>
           </div>
@@ -678,20 +734,20 @@ function CheckoutHeader({
 function MinimalFooter() {
   const { t } = useI18n();
   return (
-    <footer className="mt-auto border-t border-border/50 bg-white/70 dark:bg-zinc-950/70 backdrop-blur-sm">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11px] text-muted-foreground">
+    <footer className="mt-auto border-t border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11px] text-slate-500 dark:text-zinc-400">
         <div className="flex items-center gap-2">
           <span>{t("footer.poweredBy")}</span>
           <XPayLogo variant="compact" size="xs" animated={false} />
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1">
-            <Lock className="h-3 w-3 text-emerald-600 dark:text-lime-400" />
+            <Lock className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
             {t("trust.tls")}
           </span>
-          <span className="text-border">•</span>
+          <span className="text-slate-300 dark:text-zinc-700">•</span>
           <span className="inline-flex items-center gap-1">
-            <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-lime-400" />
+            <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
             {t("trust.pci")}
           </span>
         </div>

@@ -1,21 +1,18 @@
 "use client";
 
-import { useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useCallback, useEffect, useState } from "react";
+import { motion, AnimatePresence } from "motion/react";
 import {
   CheckCircle2,
   XCircle,
   Loader2,
   Clock,
-  ShieldCheck,
   RotateCcw,
   Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import type { CheckoutStep } from "@/types/checkout";
-
-// ── PostMessage helper ──
 
 function notifyParent(status: "SUCCESS" | "CLOSED" | "CANCELLED") {
   if (typeof window !== "undefined" && window.parent !== window) {
@@ -24,173 +21,96 @@ function notifyParent(status: "SUCCESS" | "CLOSED" | "CANCELLED") {
   }
 }
 
-// ── Animation Variants ──
-
 const fadeSlideUp = {
-  initial: { opacity: 0, y: 12 },
+  initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
-  transition: { duration: 0.3, ease: [0.25, 0.1, 0.25, 1] as const },
+  exit: { opacity: 0, y: -6 },
+  transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const },
 };
-
-const scalePop = {
-  initial: { opacity: 0, scale: 0.8 },
-  animate: { opacity: 1, scale: 1 },
-  exit: { opacity: 0, scale: 0.9 },
-  transition: { duration: 0.4, ease: [0.34, 1.56, 0.64, 1] as const },
-};
-
-// ── Success Animation ──
 
 function SuccessCheckmark({ brandColor }: { brandColor: string }) {
-  const accent = brandColor && brandColor !== "#111111" ? brandColor : "#10b981";
+  const accent = brandColor && brandColor !== "#111111" ? brandColor : "#059669";
   return (
     <motion.div
       className="relative flex items-center justify-center"
-      initial="initial"
-      animate="animate"
-      variants={scalePop}
+      initial={{ opacity: 0, scale: 0.88 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
       <div
-        className="flex items-center justify-center h-20 w-20 sm:h-24 sm:w-24 rounded-full border"
-        style={{ backgroundColor: `${accent}14`, borderColor: `${accent}30` }}
+        className="flex items-center justify-center h-20 w-20 rounded-full border"
+        style={{ backgroundColor: `${accent}12`, borderColor: `${accent}30` }}
       >
-        <motion.div
-          initial={{ scale: 0, rotate: -45 }}
-          animate={{ scale: 1, rotate: 0 }}
-          transition={{ delay: 0.2, duration: 0.4, ease: [0.34, 1.56, 0.64, 1] }}
-        >
-          <CheckCircle2
-            className="h-10 w-10 sm:h-12 sm:w-12"
-            style={{ color: accent }}
-          />
-        </motion.div>
+        <CheckCircle2 className="h-10 w-10" style={{ color: accent }} />
       </div>
-
-      {/* Decorative rings */}
-      <motion.div
-        className="absolute h-28 w-28 sm:h-32 sm:w-32 rounded-full border-2"
-        style={{ borderColor: `${accent}20` }}
-        initial={{ scale: 0.5, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ delay: 0.1, duration: 0.6 }}
-      />
-      <motion.div
-        className="absolute h-36 w-36 sm:h-40 sm:w-40 rounded-full border"
-        style={{ borderColor: `${accent}10` }}
-        initial={{ scale: 0.3, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ delay: 0.2, duration: 0.8 }}
-      />
     </motion.div>
   );
 }
-
-// ── Processing Screen ──
 
 function ProcessingScreen() {
   const { t } = useI18n();
 
   return (
     <motion.div
-      className="flex flex-col items-center justify-center py-12 sm:py-16 text-center space-y-6"
+      className="flex flex-col items-center justify-center py-12 sm:py-14 text-center space-y-5 px-4"
       {...fadeSlideUp}
     >
-      <div className="relative">
-        <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-muted/50 flex items-center justify-center">
-          <Loader2 className="h-8 w-8 sm:h-10 sm:w-10 animate-spin text-muted-foreground" />
-        </div>
-        <motion.div
-          className="absolute inset-0 rounded-full border-2 border-muted-foreground/20"
-          animate={{ scale: [1, 1.3], opacity: [0.5, 0] }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: "easeOut" }}
-        />
+      <div className="h-16 w-16 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-emerald-600 dark:text-emerald-400" />
       </div>
 
-      <div className="space-y-2">
-        <h2 className="text-lg sm:text-xl font-semibold text-foreground">
+      <div className="space-y-1.5">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
           {t("status.processing")}
         </h2>
-        <p className="text-sm text-muted-foreground max-w-[280px]">
+        <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-[280px]">
           {t("status.processingDesc")}
         </p>
-      </div>
-
-      {/* Animated dots */}
-      <div className="flex items-center gap-1.5">
-        {[0, 1, 2].map((i) => (
-          <motion.div
-            key={i}
-            className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40"
-            animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.1, 0.8] }}
-            transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
-          />
-        ))}
       </div>
     </motion.div>
   );
 }
 
-// ── Awaiting Screen (MB WAY / Bizum waiting) ──
-
 function AwaitingScreen({ brandColor }: { brandColor: string }) {
   const { t } = useI18n();
+  const accent = brandColor && brandColor !== "#111111" ? brandColor : "#059669";
 
   return (
     <motion.div
-      className="flex flex-col items-center justify-center py-12 sm:py-16 text-center space-y-6"
+      className="flex flex-col items-center justify-center py-12 sm:py-14 text-center space-y-5 px-4"
       {...fadeSlideUp}
     >
-      <div className="relative">
-        <div
-          className="h-16 w-16 sm:h-20 sm:w-20 rounded-full flex items-center justify-center"
-          style={{ backgroundColor: `${brandColor}10` }}
-        >
-          <Smartphone className="h-8 w-8 sm:h-10 sm:w-10" style={{ color: brandColor }} />
-        </div>
-
-        {/* Pulsing ring */}
-        <motion.div
-          className="absolute inset-0 rounded-full"
-          style={{ border: `2px solid ${brandColor}30` }}
-          animate={{ scale: [1, 1.4], opacity: [0.6, 0] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }}
-        />
-        <motion.div
-          className="absolute inset-0 rounded-full"
-          style={{ border: `2px solid ${brandColor}20` }}
-          animate={{ scale: [1, 1.6], opacity: [0.4, 0] }}
-          transition={{ duration: 2, repeat: Infinity, delay: 0.5, ease: "easeOut" }}
-        />
+      <div
+        className="h-16 w-16 rounded-full flex items-center justify-center border"
+        style={{ backgroundColor: `${accent}10`, borderColor: `${accent}26` }}
+      >
+        <Smartphone className="h-7 w-7" style={{ color: accent }} />
       </div>
 
-      <div className="space-y-2">
-        <h2 className="text-lg sm:text-xl font-semibold text-foreground">
+      <div className="space-y-1.5">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
           {t("phone.waitingTitle")}
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-[280px]">
           {t("phone.waitingDesc")}
         </p>
       </div>
 
-      {/* Indeterminate progress bar */}
-      <div className="w-52 h-1 rounded-full bg-muted overflow-hidden">
+      <div className="w-52 h-1 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
         <motion.div
           className="h-full rounded-full"
-          style={{ backgroundColor: brandColor, width: "40%" }}
+          style={{ backgroundColor: accent, width: "40%" }}
           animate={{ x: ["-100%", "350%"] }}
           transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
         />
       </div>
 
-      <p className="text-xs text-muted-foreground/70 max-w-[260px]">
+      <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-[260px]">
         {t("phone.waitingHint")}
       </p>
     </motion.div>
   );
 }
-
-// ── Expired Screen ──
 
 function ExpiredScreen() {
   const { t } = useI18n();
@@ -201,18 +121,18 @@ function ExpiredScreen() {
 
   return (
     <motion.div
-      className="flex flex-col items-center justify-center py-12 sm:py-16 text-center space-y-6 px-4"
+      className="flex flex-col items-center justify-center py-12 sm:py-14 text-center space-y-5 px-4"
       {...fadeSlideUp}
     >
-      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-amber-500/10 flex items-center justify-center">
-        <Clock className="h-8 w-8 sm:h-10 sm:w-10 text-amber-500" />
+      <div className="h-16 w-16 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-center justify-center">
+        <Clock className="h-7 w-7 text-amber-600 dark:text-amber-400" />
       </div>
 
-      <div className="space-y-2 max-w-sm">
-        <h2 className="text-lg sm:text-xl font-semibold text-foreground">
+      <div className="space-y-1.5 max-w-sm">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
           {t("status.expiredTitle")}
         </h2>
-        <p className="text-sm text-muted-foreground leading-relaxed">
+        <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed">
           {t("status.expiredDesc")}
         </p>
       </div>
@@ -220,7 +140,7 @@ function ExpiredScreen() {
       <Button
         type="button"
         variant="outline"
-        className="h-11 gap-2 text-sm font-medium"
+        className="h-10 gap-2 text-sm font-medium rounded-lg"
         onClick={handleNewSession}
       >
         <RotateCcw className="h-4 w-4" />
@@ -230,12 +150,12 @@ function ExpiredScreen() {
   );
 }
 
-// ── Error Screen ──
-
 function ErrorScreenContent({
+  title,
   message,
   onRetry,
 }: {
+  title?: string;
   message: string;
   onRetry?: () => void;
 }) {
@@ -243,25 +163,25 @@ function ErrorScreenContent({
 
   return (
     <motion.div
-      className="flex flex-col items-center justify-center py-12 sm:py-16 text-center space-y-6 px-4"
+      className="flex flex-col items-center justify-center py-12 sm:py-14 text-center space-y-5 px-4"
       {...fadeSlideUp}
     >
-      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-destructive/10 flex items-center justify-center">
-        <XCircle className="h-8 w-8 sm:h-10 sm:w-10 text-destructive" />
+      <div className="h-16 w-16 rounded-full bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex items-center justify-center">
+        <XCircle className="h-7 w-7 text-red-600 dark:text-red-400" />
       </div>
 
-      <div className="space-y-2 max-w-sm">
-        <h2 className="text-lg sm:text-xl font-semibold text-foreground">
-          {t("error.title")}
+      <div className="space-y-1.5 max-w-sm">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
+          {title || t("error.title")}
         </h2>
-        <p className="text-sm text-muted-foreground leading-relaxed">{message}</p>
+        <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed">{message}</p>
       </div>
 
       {onRetry && (
         <Button
           type="button"
           variant="outline"
-          className="h-11 gap-2 text-sm font-medium"
+          className="h-10 gap-2 text-sm font-medium rounded-lg"
           onClick={onRetry}
         >
           <RotateCcw className="h-4 w-4" />
@@ -272,32 +192,30 @@ function ErrorScreenContent({
   );
 }
 
-// ── Success Screen ──
-
 function SuccessScreenContent({
   storeName,
   brandColor,
   returnUrl,
+  autoReturnSeconds = 5,
 }: {
   storeName: string;
   brandColor: string;
   returnUrl?: string;
+  autoReturnSeconds?: number;
 }) {
   const { t } = useI18n();
-  const [countdown, setCountdown] = useState(3);
+  const initialSeconds = Math.max(2, Math.min(30, autoReturnSeconds));
+  const [countdown, setCountdown] = useState(initialSeconds);
+  const accent = brandColor && brandColor !== "#111111" ? brandColor : "#059669";
 
   useEffect(() => {
     notifyParent("SUCCESS");
   }, []);
 
   useEffect(() => {
+    if (!returnUrl) return;
     if (countdown <= 0) {
-      if (returnUrl) {
-        window.location.href = returnUrl;
-      } else {
-        notifyParent("CLOSED");
-        try { window.close(); } catch {}
-      }
+      window.location.href = returnUrl;
       return;
     }
     const timer = setTimeout(() => setCountdown((p) => p - 1), 1000);
@@ -309,86 +227,73 @@ function SuccessScreenContent({
     if (returnUrl) {
       window.location.href = returnUrl;
     } else {
-      try { window.close(); } catch {}
+      try {
+        window.close();
+      } catch {}
     }
   }, [returnUrl]);
 
-  const progressPct = ((3 - countdown) / 3) * 100;
+  const progressPct = ((initialSeconds - countdown) / initialSeconds) * 100;
 
   return (
     <motion.div
-      className="flex flex-col items-center justify-center py-10 sm:py-16 text-center space-y-8 px-4"
+      className="flex flex-col items-center justify-center py-10 sm:py-14 text-center space-y-6 px-5"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
+      transition={{ duration: 0.3 }}
     >
       <SuccessCheckmark brandColor={brandColor} />
 
-      <motion.div
-        className="space-y-2"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3, duration: 0.4 }}
-      >
-        <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+      <div className="space-y-1.5">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-950 dark:text-zinc-50 tracking-tight">
           {t("success.title")}
         </h1>
-        <p className="text-sm text-muted-foreground leading-relaxed">
+        <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
           {t("success.thanks")}{" "}
-          <span className="text-foreground font-medium">{storeName}</span>.
+          <span className="text-slate-900 dark:text-zinc-100 font-semibold">{storeName}</span>.
         </p>
-        <p className="text-xs text-muted-foreground/80 mt-2">
+        <p className="text-xs text-slate-500 dark:text-zinc-400 pt-1">
           {t("success.email")}
         </p>
-      </motion.div>
+      </div>
 
-      <motion.div
-        className="w-full max-w-[320px] space-y-4"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.5, duration: 0.4 }}
-      >
-        {/* Progress bar */}
-        <div className="h-0.5 w-full rounded-full bg-muted overflow-hidden">
-          <motion.div
-            className="h-full rounded-full"
-            style={{ backgroundColor: brandColor }}
-            initial={{ width: "0%" }}
-            animate={{ width: `${progressPct}%` }}
-            transition={{ duration: 1, ease: "linear" }}
-          />
-        </div>
-
-        {returnUrl && countdown > 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {t("success.redirecting").replace("{s}", String(countdown))}
-          </p>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t("success.closeDesc")}</p>
+      <div className="w-full max-w-[300px] space-y-3.5">
+        {returnUrl && (
+          <>
+            <div className="h-1 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+              <motion.div
+                className="h-full rounded-full"
+                style={{ backgroundColor: accent }}
+                initial={{ width: "0%" }}
+                animate={{ width: `${progressPct}%` }}
+                transition={{ duration: 0.8, ease: "linear" }}
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+              {t("success.redirecting").replace("{s}", String(countdown))}
+            </p>
+          </>
         )}
 
         <Button
           type="button"
           variant="outline"
-          className="w-full h-10 text-xs font-medium"
+          className="w-full h-10 text-xs font-medium rounded-lg"
           onClick={handleClose}
         >
           {returnUrl ? t("success.returnToMerchant") : t("success.closeWindow")}
         </Button>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }
-
-import { useState, useEffect } from "react";
-
-// ── Main Status Screen Router ──
 
 interface StatusScreenProps {
   step: CheckoutStep;
   brandColor: string;
   storeName?: string;
   returnUrl?: string;
+  autoReturnSeconds?: number;
   errorMessage?: string | null;
   onRetry?: () => void;
 }
@@ -398,6 +303,7 @@ export function StatusScreen({
   brandColor,
   storeName,
   returnUrl,
+  autoReturnSeconds,
   errorMessage,
   onRetry,
 }: StatusScreenProps) {
@@ -424,7 +330,7 @@ export function StatusScreen({
       {step === "error" && (
         <motion.div key="error" {...fadeSlideUp}>
           <ErrorScreenContent
-            message={errorMessage || "An error occurred"}
+            message={errorMessage || "Ocorreu um erro ao processar o pagamento."}
             onRetry={onRetry}
           />
         </motion.div>
@@ -433,18 +339,20 @@ export function StatusScreen({
       {step === "cancelled" && (
         <motion.div key="cancelled" {...fadeSlideUp}>
           <ErrorScreenContent
-            message="Payment was cancelled"
+            title="Pagamento cancelado"
+            message={errorMessage || "O pagamento foi cancelado. Pode iniciar uma nova tentativa quando desejar."}
             onRetry={onRetry}
           />
         </motion.div>
       )}
 
       {step === "success" && (
-        <motion.div key="success">
+        <motion.div key="success" {...fadeSlideUp}>
           <SuccessScreenContent
             storeName={storeName || "Store"}
             brandColor={brandColor}
             returnUrl={returnUrl}
+            autoReturnSeconds={autoReturnSeconds}
           />
         </motion.div>
       )}

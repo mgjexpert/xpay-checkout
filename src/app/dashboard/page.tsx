@@ -165,7 +165,7 @@ export default function DashboardPage() {
                   <div>
                     <p className="text-[11px] text-muted-foreground">Gateways</p>
                     <p className="text-sm font-medium text-foreground">
-                      Stripe + PIX
+                      Orquestração XPay
                     </p>
                   </div>
                 </div>
@@ -199,8 +199,8 @@ export default function DashboardPage() {
               <div className="rounded-lg bg-muted/40 p-4 space-y-2">
                 <code className="block text-xs text-muted-foreground font-mono break-all">
                   {typeof window !== "undefined"
-                    ? `${window.location.origin}/pay/:sessionId?theme=dark`
-                    : "/pay/:sessionId?theme=dark"}
+                    ? `${window.location.origin}/pay/:sessionId`
+                    : "/pay/:sessionId"}
                 </code>
                 <p className="text-[11px] text-muted-foreground">
                   Substitua <code className="font-mono bg-muted px-1 rounded">:sessionId</code> pelo ID da sessão retornado pela API.

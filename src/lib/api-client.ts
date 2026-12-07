@@ -6,11 +6,17 @@ import type {
   SessionMetadata,
   InitiatePaymentRequest,
   CheckoutData,
+  MultibancoCheckoutData,
   NormalisedInitiateResult,
 } from "@/types/checkout";
 
+const DEFAULT_API_BASE =
+  process.env.NODE_ENV === "production"
+    ? "https://api.xpay.expert"
+    : "http://localhost:8084";
+
 export function normalizeApiBaseUrl(raw?: string): string {
-  const base = (raw || "http://localhost:8084").trim();
+  const base = (raw || DEFAULT_API_BASE).trim();
   return base.replace(/\/+$/, "").replace(/\/api\/v1$/i, "").replace(/\/+$/, "");
 }
 
@@ -29,8 +35,77 @@ function optionalString(value: unknown): string | undefined {
 }
 
 function optionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
   const parsed = typeof value === "number" ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function extractMultibancoDetails(
+  source: unknown,
+  fallbackAmount?: number,
+  fallbackCurrency?: string
+): MultibancoCheckoutData | undefined {
+  if (!source || typeof source !== "object") return undefined;
+  const obj = source as Record<string, unknown>;
+
+  const nextAction =
+    obj.next_action && typeof obj.next_action === "object"
+      ? (obj.next_action as Record<string, unknown>)
+      : obj.nextAction && typeof obj.nextAction === "object"
+        ? (obj.nextAction as Record<string, unknown>)
+        : undefined;
+
+  const details =
+    (nextAction?.multibanco_display_details as Record<string, unknown> | undefined) ??
+    (nextAction?.multibancoDisplayDetails as Record<string, unknown> | undefined) ??
+    (obj.multibanco_display_details as Record<string, unknown> | undefined) ??
+    (obj.multibancoDisplayDetails as Record<string, unknown> | undefined) ??
+    (obj.entity && obj.reference ? obj : undefined);
+
+  if (!details || typeof details !== "object") return undefined;
+
+  const entity = optionalString(details.entity) ?? (details.entity ? String(details.entity) : undefined);
+  const reference =
+    optionalString(details.reference) ?? (details.reference ? String(details.reference) : undefined);
+
+  if (!entity || !reference) return undefined;
+
+  const rawExpires = details.expires_at ?? details.expiresAt ?? obj.expiresAt;
+  let expiresAt: string | number | undefined;
+  if (typeof rawExpires === "number" && Number.isFinite(rawExpires)) {
+    // Stripe returns Unix epoch seconds
+    expiresAt = rawExpires < 1e12 ? new Date(rawExpires * 1000).toISOString() : new Date(rawExpires).toISOString();
+  } else if (typeof rawExpires === "string" && rawExpires.trim()) {
+    expiresAt = rawExpires.trim();
+  }
+
+  const hostedVoucherUrl =
+    optionalString(details.hosted_voucher_url) ??
+    optionalString(details.hostedVoucherUrl) ??
+    optionalString(obj.hostedVoucherUrl);
+
+  const amount = optionalNumber(details.amount) ?? optionalNumber(obj.amount) ?? fallbackAmount ?? 0;
+
+  return {
+    entity,
+    reference,
+    amount,
+    currency: optionalString(details.currency) ?? fallbackCurrency ?? "EUR",
+    ...(expiresAt ? { expiresAt } : {}),
+    ...(hostedVoucherUrl ? { hostedVoucherUrl } : {}),
+    ...(optionalString(obj.providerTxId) ? { providerTxId: optionalString(obj.providerTxId) } : {}),
+  };
+}
+
+function isMethodOperational(item: Record<string, unknown>): boolean {
+  if (item.enabled === false) return false;
+  if (item.operational === false) return false;
+  if (item.available === false) return false;
+  const status = optionalString(item.status)?.toLowerCase();
+  if (status && ["disabled", "inactive", "unavailable", "coming_soon", "pending"].includes(status)) {
+    return false;
+  }
+  return true;
 }
 
 function normalizeSession(
@@ -66,16 +141,20 @@ function normalizeSession(
       : {}),
   };
 
+  const amount = typeof raw.amount === "number" ? raw.amount : Number(raw.amount ?? 0);
+  const currency = optionalString(raw.currency) ?? "EUR";
+
   const session: CheckoutSession = {
     sessionId: optionalString(raw.sessionId) ?? fallbackId,
     storeName: optionalString(raw.storeName) ?? "Store",
-    amount: typeof raw.amount === "number" ? raw.amount : Number(raw.amount ?? 0),
-    currency: optionalString(raw.currency) ?? "EUR",
+    amount,
+    currency,
     metadata,
   };
 
   const internalStoreName = optionalString(raw.internalStoreName);
   const reference = optionalString(raw.reference);
+  const description = optionalString(raw.description) ?? optionalString(metadata.description);
   const storeId = optionalString(raw.storeId);
   const logoUrl = optionalString(raw.logoUrl);
   const primaryColor = optionalString(raw.primaryColor);
@@ -84,9 +163,15 @@ function normalizeSession(
   const autoReturnSeconds =
     optionalNumber(raw.autoReturnSeconds) ?? optionalNumber(metadata.autoReturnSeconds);
   const localeMode = optionalString(raw.localeMode);
+  const failureReason =
+    optionalString(raw.failureReason) ??
+    optionalString(raw.errorMessage) ??
+    optionalString(raw.lastPaymentError) ??
+    optionalString(rawMetadata.failureReason);
 
   if (internalStoreName) session.internalStoreName = internalStoreName;
   if (reference) session.reference = reference;
+  if (description) session.description = description;
   if (storeId) session.storeId = storeId;
   if (logoUrl) session.logoUrl = logoUrl;
   if (primaryColor) session.primaryColor = primaryColor;
@@ -94,23 +179,35 @@ function normalizeSession(
   if (expiresAt) session.expiresAt = expiresAt;
   if (autoReturnSeconds !== undefined) session.autoReturnSeconds = autoReturnSeconds;
   if (localeMode) session.localeMode = localeMode;
+  if (failureReason) session.failureReason = failureReason;
 
-  if (Array.isArray(raw.paymentMethods) && raw.paymentMethods.length > 0) {
+  // Recover active Multibanco voucher if session is reloaded while awaiting payment
+  const recoveredMultibanco =
+    extractMultibancoDetails(raw, amount, currency) ??
+    extractMultibancoDetails(raw.providerAction, amount, currency) ??
+    extractMultibancoDetails(rawMetadata, amount, currency);
+  if (recoveredMultibanco) {
+    session.activeAction = recoveredMultibanco;
+  }
+
+  // Strict Live-Method Gating: only expose methods explicitly returned as enabled & operational
+  if (Array.isArray(raw.paymentMethods)) {
     session.paymentMethods = raw.paymentMethods
       .filter(
-        (method: unknown) =>
-          method &&
+        (method: unknown): method is Record<string, unknown> =>
+          Boolean(method) &&
           typeof method === "object" &&
-          "code" in (method as Record<string, unknown>)
+          "code" in (method as Record<string, unknown>) &&
+          isMethodOperational(method as Record<string, unknown>)
       )
-      .map((method: unknown) => {
-        const item = method as Record<string, unknown>;
-        return {
-          code: String(item.code ?? ""),
-          label: String(item.label ?? ""),
-          ...(item.provider ? { provider: String(item.provider) } : {}),
-        };
-      });
+      .map((item) => ({
+        code: String(item.code ?? ""),
+        label: String(item.label ?? ""),
+        ...(item.provider ? { provider: String(item.provider) } : {}),
+      }))
+      .filter((m) => Boolean(m.code));
+  } else {
+    session.paymentMethods = [];
   }
 
   return session;
@@ -147,6 +244,7 @@ export async function getSession(sessionId: string): Promise<CheckoutSession> {
 type CheckoutInitiateInput = InitiatePaymentRequest & {
   returnUrl?: string;
   paymentMethodOptions?: Record<string, unknown>;
+  idempotencyKey?: string;
 };
 
 export async function initiatePayment(
@@ -157,10 +255,18 @@ export async function initiatePayment(
     throw new Error("ID de sessão inválido.");
   }
 
+  const { idempotencyKey, ...payload } = data;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (idempotencyKey) {
+    headers["Idempotency-Key"] = idempotencyKey;
+  }
+
   const res = await fetch(v1("/checkout/initiate"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
+    headers,
+    body: JSON.stringify(payload),
   });
 
   const raw = await res.json().catch(() => ({}));
@@ -168,20 +274,30 @@ export async function initiatePayment(
   if (!res.ok) {
     throw new Error(
       raw?.error?.message ||
-      raw?.message ||
-      `Erro ${res.status} ao iniciar pagamento`
+        raw?.message ||
+        `Erro ${res.status} ao iniciar pagamento`
     );
   }
 
   const envelope = raw.data ?? raw;
-  const gateway = envelope.gateway as string | undefined;
-  const checkoutData = (
-    envelope.providerAction?.checkoutData ?? envelope.checkoutData
-  ) as CheckoutData | undefined;
+  const gateway = optionalString(envelope.gateway);
+  const rawCheckoutData = envelope.providerAction?.checkoutData ?? envelope.checkoutData;
+
+  // Check if Stripe or SIBS returned Multibanco display details
+  const multibancoDetails =
+    extractMultibancoDetails(rawCheckoutData) ??
+    extractMultibancoDetails(envelope.providerAction) ??
+    extractMultibancoDetails(envelope);
+
+  const checkoutData = (multibancoDetails ?? rawCheckoutData) as CheckoutData | undefined;
 
   if (!gateway || !checkoutData) {
     throw new Error("Erro ao iniciar pagamento — resposta inválida do gateway.");
   }
 
-  return { gateway, checkoutData };
+  return {
+    gateway,
+    checkoutData,
+    ...(optionalString(envelope.status) ? { status: optionalString(envelope.status) } : {}),
+  };
 }
