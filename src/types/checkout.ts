@@ -15,6 +15,9 @@ export interface ApiPaymentMethod {
   code: string;
   label: string;
   provider?: string;
+  enabled?: boolean;
+  operational?: boolean;
+  status?: string;
 }
 
 export interface CheckoutSession {
@@ -33,6 +36,8 @@ export interface CheckoutSession {
   expiresAt?: string;
   autoReturnSeconds?: number;
   localeMode?: string;
+  failureReason?: string;
+  activeAction?: CheckoutData;
   paymentMethods?: ApiPaymentMethod[];
 }
 
@@ -202,6 +207,7 @@ export interface InitiatePaymentRequest {
   customer: CustomerPayload;
   returnUrl?: string;
   paymentMethodOptions?: Record<string, unknown>;
+  idempotencyKey?: string;
 }
 
 export type GatewayType = string;
@@ -229,7 +235,10 @@ export interface MultibancoCheckoutData {
   entity: string;
   reference: string;
   amount: number;
-  providerTxId: string;
+  currency?: string;
+  expiresAt?: string | number;
+  hostedVoucherUrl?: string;
+  providerTxId?: string;
 }
 
 export interface PhoneCheckoutData {
@@ -262,6 +271,7 @@ export interface InitiateCheckoutResponse {
 export interface NormalisedInitiateResult {
   gateway: string;
   checkoutData: CheckoutData;
+  status?: string;
 }
 
 // ── Phone Validation ──

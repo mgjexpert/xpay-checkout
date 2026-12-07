@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { loadStripe, type StripeElementsOptions } from "@stripe/stripe-js";
 import {
   Elements,
@@ -9,13 +9,12 @@ import {
   useStripe,
 } from "@stripe/react-stripe-js";
 import { useTheme } from "next-themes";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import {
   AlertTriangle,
   Loader2,
   LockKeyhole,
   ShieldCheck,
-  Sparkles,
   WalletCards,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,49 +26,74 @@ function CheckoutForm({
   returnUrl,
   amount,
   brandColor,
+  onConfirmedSuccess,
 }: {
   returnUrl: string;
   amount: string;
   brandColor?: string;
+  onConfirmedSuccess?: () => void;
 }) {
   const { t } = useI18n();
   const stripe = useStripe();
   const elements = useElements();
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!stripe || !elements) return;
+    if (!stripe || !elements || submittingRef.current) return;
 
+    submittingRef.current = true;
     setIsLoading(true);
     setMessage(null);
 
-    const { error } = await stripe.confirmPayment({
-      elements,
-      confirmParams: { return_url: returnUrl },
-    });
+    try {
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        confirmParams: { return_url: returnUrl },
+        redirect: "if_required",
+      });
 
-    if (error) {
-      setMessage(
-        error.type === "card_error" || error.type === "validation_error"
-          ? error.message ?? "Payment validation error"
-          : "Não foi possível concluir o pagamento. Tente novamente."
-      );
+      if (error) {
+        setMessage(
+          error.message ||
+            "Não foi possível concluir o pagamento. Verifique os dados e tente novamente."
+        );
+        submittingRef.current = false;
+        setIsLoading(false);
+        return;
+      }
+
+      if (paymentIntent) {
+        if (paymentIntent.status === "succeeded") {
+          onConfirmedSuccess?.();
+          return;
+        }
+        if (paymentIntent.status === "processing") {
+          window.location.assign(returnUrl);
+          return;
+        }
+      }
+
+      submittingRef.current = false;
+      setIsLoading(false);
+    } catch {
+      setMessage("Erro de comunicação com o processador de pagamento. Tente novamente.");
+      submittingRef.current = false;
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   }
 
   return (
     <motion.form
       onSubmit={handleSubmit}
-      className="space-y-5"
-      initial={{ opacity: 0, y: 7 }}
+      className="space-y-4"
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.22 }}
     >
-      <div className="rounded-[22px] border border-border/50 bg-background/75 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.7)] sm:p-4">
+      <div className="rounded-lg border border-slate-200/90 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-950/60 p-3 sm:p-4">
         <PaymentElement
           options={{
             layout: {
@@ -84,18 +108,26 @@ function CheckoutForm({
 
       {message && (
         <motion.div
-          className="rounded-2xl border border-destructive/20 bg-destructive/[0.05] p-3.5"
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
+          role="alert"
+          className="rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/30 p-3.5"
+          initial={{ opacity: 0, x: -4 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.2 }}
         >
-          <p className="text-sm text-destructive">{message}</p>
+          <p className="text-xs sm:text-sm font-medium text-red-700 dark:text-red-400">
+            {message}
+          </p>
         </motion.div>
       )}
 
       <Button
         type="submit"
-        className="h-12 w-full gap-2 rounded-2xl text-sm font-semibold shadow-[0_18px_44px_-24px_rgba(0,0,0,.65)]"
-        style={brandColor ? { backgroundColor: brandColor, color: "#fff" } : undefined}
+        className="h-12 w-full gap-2 rounded-lg text-sm font-semibold transition-opacity disabled:opacity-60"
+        style={
+          brandColor && brandColor !== "#111111"
+            ? { backgroundColor: brandColor, color: "#fff" }
+            : { backgroundColor: "#0f172a", color: "#fff" }
+        }
         disabled={!stripe || !elements || isLoading}
       >
         {isLoading ? (
@@ -106,19 +138,17 @@ function CheckoutForm({
         ) : (
           <>
             <LockKeyhole className="h-4 w-4" />
-            {amount ? t("card.payNowAmount").replace("{amount}", amount) : t("card.payNow")}
+            <span className="tabular-nums">
+              {amount ? t("card.payNowAmount").replace("{amount}", amount) : t("card.payNow")}
+            </span>
           </>
         )}
       </Button>
 
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-[10px] text-muted-foreground/65">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1 text-[11px] text-slate-500 dark:text-zinc-400">
         <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          Ambiente de pagamento PCI seguro
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5" />
-          Métodos elegíveis aparecem automaticamente
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          PCI-DSS Level 1 · 3D Secure
         </span>
       </div>
     </motion.form>
@@ -138,8 +168,8 @@ function KeyMissing() {
   const { t } = useI18n();
   return (
     <div className="py-10 text-center">
-      <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-border/50 bg-muted/30">
-        <WalletCards className="h-6 w-6 text-muted-foreground" />
+      <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900">
+        <WalletCards className="h-5 w-5 text-slate-500" />
       </div>
       <p className="mt-4 text-sm font-semibold text-foreground">{t("card.keyMissing")}</p>
       <p className="mt-1 text-xs text-muted-foreground">{t("card.keyMissingDesc")}</p>
@@ -151,8 +181,8 @@ function CrashFallback() {
   const { t } = useI18n();
   return (
     <div className="py-10 text-center">
-      <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-amber-500/10">
-        <AlertTriangle className="h-6 w-6 text-amber-500" />
+      <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60">
+        <AlertTriangle className="h-5 w-5 text-amber-600" />
       </div>
       <p className="mt-4 text-sm font-semibold text-foreground">{t("card.crashTitle")}</p>
       <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">{t("card.crashDesc")}</p>
@@ -166,6 +196,7 @@ interface CardPaymentProps {
   returnUrl: string;
   brandColor?: string;
   amount: string;
+  onConfirmedSuccess?: () => void;
 }
 
 export function CardPayment({
@@ -174,6 +205,7 @@ export function CardPayment({
   returnUrl,
   brandColor,
   amount,
+  onConfirmedSuccess,
 }: CardPaymentProps) {
   const { t } = useI18n();
   const { resolvedTheme } = useTheme();
@@ -190,13 +222,13 @@ export function CardPayment({
       appearance: {
         theme: isDark ? "night" : "stripe",
         variables: {
-          colorPrimary: brandColor || "#111111",
-          colorBackground: isDark ? "#0a0a0b" : "#ffffff",
-          colorText: isDark ? "#fafafa" : "#18181b",
-          colorTextSecondary: isDark ? "#a1a1aa" : "#71717a",
-          colorDanger: "#ef4444",
+          colorPrimary: brandColor && brandColor !== "#111111" ? brandColor : "#059669",
+          colorBackground: isDark ? "#09090b" : "#ffffff",
+          colorText: isDark ? "#fafafa" : "#0f172a",
+          colorTextSecondary: isDark ? "#a1a1aa" : "#64748b",
+          colorDanger: "#dc2626",
           fontFamily: "var(--font-geist-sans), Inter, system-ui, sans-serif",
-          borderRadius: "16px",
+          borderRadius: "8px",
           spacingUnit: "4px",
           spacingBranding: "none",
         },
@@ -204,24 +236,24 @@ export function CardPayment({
           ".Label": {
             fontSize: "12px",
             fontWeight: "600",
-            color: isDark ? "#d4d4d8" : "#52525b",
+            color: isDark ? "#d4d4d8" : "#334155",
           },
           ".Input": {
-            borderColor: isDark ? "#27272a" : "#e4e4e7",
+            borderColor: isDark ? "#27272a" : "#cbd5e1",
             boxShadow: "none",
           },
           ".Input:focus": {
-            borderColor: brandColor || "#18181b",
-            boxShadow: `0 0 0 1px ${brandColor || "#18181b"}`,
+            borderColor: brandColor && brandColor !== "#111111" ? brandColor : "#059669",
+            boxShadow: `0 0 0 1px ${brandColor && brandColor !== "#111111" ? brandColor : "#059669"}`,
           },
           ".Tab": {
-            borderRadius: "16px",
-            borderColor: isDark ? "#27272a" : "#e4e4e7",
+            borderRadius: "8px",
+            borderColor: isDark ? "#27272a" : "#cbd5e1",
             boxShadow: "none",
           },
           ".Tab--selected": {
-            borderColor: brandColor || "#18181b",
-            boxShadow: `0 0 0 1px ${brandColor || "#18181b"}`,
+            borderColor: brandColor && brandColor !== "#111111" ? brandColor : "#059669",
+            boxShadow: `0 0 0 1px ${brandColor && brandColor !== "#111111" ? brandColor : "#059669"}`,
           },
         },
       },
@@ -233,18 +265,18 @@ export function CardPayment({
 
   return (
     <motion.section
-      className="relative overflow-hidden rounded-2xl border border-border/70 bg-white dark:bg-zinc-900/90 shadow-[0_12px_36px_-24px_rgba(15,23,42,0.22)]"
-      initial={{ opacity: 0, y: 10 }}
+      className="relative overflow-hidden rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: 0.25 }}
     >
-      <div className="border-b border-border/50 px-5 py-4 sm:px-6">
+      <div className="border-b border-slate-100 dark:border-zinc-800 px-5 py-4 sm:px-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold tracking-tight text-foreground">
+            <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
               {t("method.card")} & Wallets
             </h3>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
               {t("card.encrypted")}
             </p>
           </div>
@@ -259,6 +291,7 @@ export function CardPayment({
               returnUrl={returnUrl}
               amount={amount}
               brandColor={brandColor}
+              onConfirmedSuccess={onConfirmedSuccess}
             />
           </Elements>
         </StripeErrorBoundary>

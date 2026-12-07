@@ -1,92 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
-
-// Mock database of stores for demo purposes
-const STORE_GATEWAYS: Record<string, { gateway: string; currency: string }> = {
-  store_pt_001: { gateway: "STRIPE_PT_002", currency: "EUR" },
-  store_br_001: { gateway: "PIX_BR_001", currency: "BRL" },
-};
+import { buildApiV1Url } from "@/lib/api-client";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { storeId, amountFiat, currency, customerDetails } = body;
 
-    // Validate required fields
-    if (!storeId || !amountFiat || !currency || !customerDetails) {
+    if (!body || typeof body !== "object") {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Missing required fields: storeId, amountFiat, currency, customerDetails",
-        },
+        { success: false, error: "Invalid request payload" },
         { status: 400 }
       );
     }
 
-    if (!customerDetails.fullName || !customerDetails.email || !customerDetails.country) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Customer details must include fullName, email, and country",
-        },
-        { status: 400 }
-      );
+    const rawApiUrl =
+      process.env.API_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      "https://api.xpay.expert";
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    const idempotencyKey =
+      request.headers.get("idempotency-key") ||
+      request.headers.get("x-idempotency-key");
+    if (idempotencyKey) {
+      headers["Idempotency-Key"] = idempotencyKey;
     }
 
-    const rawApiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8084";
-    const apiUrl = rawApiUrl.trim().replace(/\/+$/, "").replace(/\/api\/v1$/i, "").replace(/\/+$/, "");
-
-    // If a real API URL is configured, proxy to it
-    if (apiUrl) {
-      const response = await fetch(`${apiUrl}/api/v1/checkout/initiate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeId, amountFiat, currency, customerDetails }),
-      });
-
-      const data = await response.json();
-      return NextResponse.json(data, { status: response.status });
-    }
-
-    // ── Mock response for demo ──
-    const storeConfig = STORE_GATEWAYS[storeId];
-    const gateway = storeConfig?.gateway ?? (currency === "BRL" ? "PIX_BR_001" : "STRIPE_PT_002");
-
-    if (gateway.toUpperCase().includes("STRIPE")) {
-      return NextResponse.json({
-        success: true,
-        data: {
-          gateway,
-          checkoutData: {
-            clientSecret: "pi_3MtwBwLkdIwHu7ix0l4t3W8Q_secret_mock123456789",
-            providerTxId: `txn_stripe_${Date.now()}`,
-            publishableKey: "pk_test_mock",
-          },
-        },
-      });
-    }
-
-    // PIX mock
-    const pixCode =
-      "00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-abcd-ef1234567890" +
-      "5204000053039865802BR5925XPAY EXPERT TECNOLOGIA LTDA6009SAO PAULO" +
-      "62070503***63041D3D";
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        gateway,
-        checkoutData: {
-          pixCode,
-          providerTxId: `txn_pix_${Date.now()}`,
-          expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-        },
-      },
+    const response = await fetch(buildApiV1Url("/checkout/initiate", rawApiUrl), {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      cache: "no-store",
     });
+
+    const data = await response.json().catch(() => ({
+      success: false,
+      error: "Invalid upstream response",
+    }));
+
+    return NextResponse.json(data, { status: response.status });
   } catch (error) {
-    console.error("[checkout/initiate] Error:", error);
+    console.error("[checkout/initiate] Proxy error:", error);
     return NextResponse.json(
-      { success: false, error: "Internal server error" },
-      { status: 500 }
+      { success: false, error: "Unable to reach payment orchestration gateway" },
+      { status: 502 }
     );
   }
 }

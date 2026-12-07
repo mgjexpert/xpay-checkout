@@ -13,8 +13,10 @@ interface UsePollingOptions {
   maxAttempts?: number;
   /** Callback on successful payment */
   onSuccess: () => void;
-  /** Callback on failure/error */
+  /** Callback on failure/error (includes real provider decline message if available) */
   onError?: (err: string) => void;
+  /** Callback on cancelled payment */
+  onCancelled?: () => void;
   /** Callback on expired session */
   onExpired?: () => void;
 }
@@ -26,7 +28,7 @@ interface UsePollingReturn {
 }
 
 /**
- * Polls the session status until payment is confirmed or timeout.
+ * Polls the session status until payment is confirmed or terminal state is reached.
  * Uses the GET /api/v1/checkout/session/:id endpoint.
  */
 export function usePolling({
@@ -36,6 +38,7 @@ export function usePolling({
   maxAttempts = 100,
   onSuccess,
   onError,
+  onCancelled,
   onExpired,
 }: UsePollingOptions): UsePollingReturn {
   const [isPolling, setIsPolling] = useState(false);
@@ -83,14 +86,11 @@ export function usePolling({
         );
 
         if (!res.ok) {
-          // Server error — keep polling
           return;
         }
 
         const raw = await res.json();
         const envelope = raw.data ?? raw;
-
-        // Check session status
         const status = String(envelope.status ?? "").toLowerCase();
 
         if (["paid", "completed", "succeeded"].includes(status)) {
@@ -99,24 +99,38 @@ export function usePolling({
           return;
         }
 
-        if (["expired", "cancelled", "canceled", "failed"].includes(status)) {
+        if (status === "expired") {
           stopPolling();
-          if (status === "expired") {
-            onExpired?.();
-          } else {
-            onError?.(`Status: ${status}`);
-          }
+          onExpired?.();
+          return;
         }
-      } catch (err) {
-        // Network error — keep polling, don't crash
-        console.warn("[polling] Error:", err);
+
+        if (["cancelled", "canceled"].includes(status)) {
+          stopPolling();
+          if (onCancelled) {
+            onCancelled();
+          } else {
+            onError?.("Status: cancelled");
+          }
+          return;
+        }
+
+        if (status === "failed") {
+          stopPolling();
+          const reason =
+            envelope.failureReason ||
+            envelope.errorMessage ||
+            envelope.lastPaymentError ||
+            envelope.metadata?.failureReason;
+          onError?.(typeof reason === "string" && reason.trim() ? `Declined: ${reason.trim()}` : "Status: failed");
+        }
+      } catch {
+        // Network blip — keep polling without crashing
       }
     }
 
-    // Initial poll
     void poll();
 
-    // Subsequent polls
     intervalRef.current = setInterval(() => {
       void poll();
     }, interval);
@@ -131,6 +145,7 @@ export function usePolling({
     maxAttempts,
     onSuccess,
     onError,
+    onCancelled,
     onExpired,
     stopPolling,
   ]);
